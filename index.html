@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local LLM Benchmark Scoreboard — Mr Wizard (xgoldbug)</title>
+<style>
+:root {
+  --bg: #0b0f17;
+  --panel: #121826;
+  --panel-alt: #182032;
+  --border: #253047;
+  --text: #e6edf7;
+  --muted: #93a4bf;
+  --accent: #38bdf8;
+  --good: #22c55e;
+  --warn: #f59e0b;
+  --bad: #ef4444;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  line-height: 1.45;
+}
+.wrap {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 24px 18px 48px;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 16px;
+  margin-bottom: 18px;
+}
+h1 {
+  margin: 0 0 6px;
+  font-size: 1.55rem;
+  letter-spacing: -0.01em;
+}
+.subtitle {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.meta {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  color: var(--muted);
+  text-align: right;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.card .k {
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.card .v {
+  font-size: 1.45rem;
+  font-weight: 700;
+  font-family: var(--mono);
+  margin-top: 4px;
+  color: var(--accent);
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tab {
+  background: var(--panel);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 13px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tab.active {
+  background: var(--accent);
+  color: #06121f;
+  border-color: var(--accent);
+}
+.search {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  min-width: 240px;
+  font-size: 0.9rem;
+}
+.table-wrap {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+th, td {
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+th {
+  background: var(--panel-alt);
+  color: var(--muted);
+  font-size: 0.76rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  user-select: none;
+  position: sticky;
+  top: 0;
+}
+th:hover { color: var(--text); }
+tr:hover td { background: rgba(56, 189, 248, 0.06); }
+td.num, th.num {
+  text-align: right;
+  font-family: var(--mono);
+}
+td.mono { font-family: var(--mono); }
+.pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-family: var(--mono);
+}
+.p-good { background: rgba(34, 197, 94, 0.16); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.35); }
+.p-warn { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+.p-bad  { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+.p-arm  { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.3); }
+.note {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+footer {
+  margin-top: 26px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Local LLM Benchmark Scoreboard</h1>
+      <div class="subtitle">Applied Engineering Math (Rocket, Submarine, Limit) &amp; High-Throughput Decision / Sorting Yardsticks</div>
+    </div>
+    <div class="meta">
+      <div>Published by <strong>Mr Wizard (xgoldbug)</strong></div>
+      <div>Data snapshot: 2026-12-27T03:48:19-06:00</div>
+    </div>
+  </header>
+
+  <section class="cards">
+    <div class="card"><div class="k">Models Ranked</div><div class="v">48</div></div>
+    <div class="card"><div class="k">Total Runs</div><div class="v">226</div></div>
+    <div class="card"><div class="k">Rocket Math (51q)</div><div class="v">83</div></div>
+    <div class="card"><div class="k">Submarine Math (38q)</div><div class="v">74</div></div>
+    <div class="card"><div class="k">Limit Math (20q)</div><div class="v">47</div></div>
+    <div class="card"><div class="k">Decision Yardstick</div><div class="v">22</div></div>
+  </section>
+
+  <div class="controls">
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-tab="overview">Model Matrix (48)</button>
+      <button class="tab" data-tab="rocket">Rocket Math (83)</button>
+      <button class="tab" data-tab="submarine">Submarine Math (74)</button>
+      <button class="tab" data-tab="limit">Limit Math (47)</button>
+      <button class="tab" data-tab="decision">Decision / Sorting (22)</button>
+    </div>
+    <input class="search" id="search" type="search" placeholder="Filter model, hardware, arm...">
+  </div>
+
+  <div class="table-wrap">
+    <table id="tbl">
+      <thead id="thead"></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <div class="note" id="suite-note"></div>
+
+  <footer>
+    <span>Static, zero-dependency export — works offline and on GitHub Pages.</span>
+    <span>Attribution: Mr Wizard / xgoldbug</span>
+  </footer>
+</div>
+
+<script>
+const DATA = {"generated_at":"2026-12-27T03:48:19-06:00","overview":[{"model":"qwen4:35b-a3b-q4_K_M","rocket":94.1,"submarine":100.0,"limit":100.0,"decision_routing":97.86,"decision_verdict":"PASS","runs":14,"suites_covered":4,"avg_pct":98.0},{"model":"inkling-2-mini","rocket":92.2,"submarine":100.0,"limit":100.0,"decision_routing":98.94,"decision_verdict":"PASS","runs":7,"suites_covered":4,"avg_pct":97.8},{"model":"arete:27b-int4-1108","rocket":94.1,"submarine":97.4,"limit":100.0,"decision_routing":97.16,"decision_verdict":"PASS","runs":10,"suites_covered":4,"avg_pct":97.2},{"model":"qwen3.8:27b","rocket":92.2,"submarine":97.4,"limit":100.0,"decision_routing":98.28,"decision_verdict":"PASS","runs":14,"suites_covered":4,"avg_pct":97.0},{"model":"agentx-v4:q4km-b13044-1207-mtp","rocket":96.1,"submarine":84.2,"limit":100.0,"decision_routing":97.87,"decision_verdict":"PASS","runs":5,"suites_covered":4,"avg_pct":94.5},{"model":"agentx-v3:27b-int4-1111","rocket":94.1,"submarine":97.4,"limit":100.0,"decision_routing":63.64,"decision_verdict":"FAIL","runs":10,"suites_covered":4,"avg_pct":88.8},{"model":"qwen3.6:35b","rocket":86.3,"submarine":94.7,"limit":75.0,"decision_routing":97.92,"decision_verdict":"PASS","runs":11,"suites_covered":4,"avg_pct":88.5},{"model":"agentx-v4:q4km-b13044-1207","rocket":68.6,"submarine":86.8,"limit":100.0,"decision_routing":97.92,"decision_verdict":"PASS","runs":5,"suites_covered":4,"avg_pct":88.3},{"model":"qwen3:14b","rocket":80.4,"submarine":68.4,"limit":80.0,"decision_routing":97.62,"decision_verdict":"PASS","runs":5,"suites_covered":4,"avg_pct":81.6},{"model":"qwen3:8b","rocket":64.7,"submarine":23.7,"limit":70.0,"decision_routing":94.37,"decision_verdict":"PASS","runs":5,"suites_covered":4,"avg_pct":63.2},{"model":"agentx-v4:q4km-b13044-1207-ctx48k","rocket":98.0,"submarine":100.0,"limit":100.0,"decision_routing":null,"decision_verdict":"","runs":15,"suites_covered":3,"avg_pct":99.3},{"model":"Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf+dflash2-xhigh","rocket":98.0,"submarine":100.0,"limit":100.0,"decision_routing":null,"decision_verdict":"","runs":5,"suites_covered":3,"avg_pct":99.3},{"model":"nemochonk-nano","rocket":100.0,"submarine":97.4,"limit":100.0,"decision_routing":null,"decision_verdict":"","runs":6,"suites_covered":3,"avg_pct":99.1},{"model":"glm-5.3-flash:ud-q3","rocket":100.0,"submarine":97.4,"limit":null,"decision_routing":99.61,"decision_verdict":"FAIL","runs":3,"suites_covered":3,"avg_pct":99.0},{"model":"Muse-Glimmer-1.5-30B-INT4-Q4_K","rocket":94.1,"submarine":100.0,"limit":100.0,"decision_routing":null,"decision_verdict":"","runs":3,"suites_covered":3,"avg_pct":98.0},{"model":"DeepSeek-V4.1-Flash-1017","rocket":88.2,"submarine":94.7,"limit":100.0,"decision_routing":null,"decision_verdict":"","runs":6,"suites_covered":3,"avg_pct":94.3},{"model":"NemoChonk-Nano-95B","rocket":84.3,"submarine":92.1,"limit":100.0,"decision_routing":null,"decision_verdict":"","runs":3,"suites_covered":3,"avg_pct":92.1},{"model":"qwen3.6-nothink:latest","rocket":76.5,"submarine":92.1,"limit":100.0,"decision_routing":null,"decision_verdict":"","runs":4,"suites_covered":3,"avg_pct":89.5},{"model":"glm-5.3-flash:ud-q3-ctx48k","rocket":88.2,"submarine":84.2,"limit":95.0,"decision_routing":null,"decision_verdict":"","runs":3,"suites_covered":3,"avg_pct":89.1},{"model":"Inkling-2-Small","rocket":80.4,"submarine":89.5,"limit":95.0,"decision_routing":null,"decision_verdict":"","runs":3,"suites_covered":3,"avg_pct":88.3},{"model":"Inkling-2-Mini-Q8_0-b12649","rocket":74.5,"submarine":84.2,"limit":100.0,"decision_routing":null,"decision_verdict":"","runs":3,"suites_covered":3,"avg_pct":86.2},{"model":"AgentX-V4full-1120e-b13044-Q5_K_M.gguf","rocket":74.5,"submarine":78.9,"limit":100.0,"decision_routing":null,"decision_verdict":"","runs":4,"suites_covered":3,"avg_pct":84.5},{"model":"nemotron-3.5-lightning:latest","rocket":84.3,"submarine":60.5,"limit":100.0,"decision_routing":null,"decision_verdict":"","runs":7,"suites_covered":3,"avg_pct":81.6},{"model":"cascade3:q4km","rocket":52.9,"submarine":78.9,"limit":100.0,"decision_routing":null,"decision_verdict":"","runs":6,"suites_covered":3,"avg_pct":77.3},{"model":"cascade3-bf16-14k-1220","rocket":62.7,"submarine":78.9,"limit":90.0,"decision_routing":null,"decision_verdict":"","runs":3,"suites_covered":3,"avg_pct":77.2},{"model":"Nemotron-Labs-Cascade-3-30B-A3B-Q8_0.gguf","rocket":58.8,"submarine":76.3,"limit":95.0,"decision_routing":null,"decision_verdict":"","runs":3,"suites_covered":3,"avg_pct":76.7},{"model":"granite-switch-4.1-8b-Q8_0","rocket":64.7,"submarine":63.2,"limit":100.0,"decision_routing":null,"decision_verdict":"","runs":3,"suites_covered":3,"avg_pct":76.0},{"model":"granite-switch-4.1-8b-Q8_0.gguf","rocket":64.7,"submarine":60.5,"limit":100.0,"decision_routing":null,"decision_verdict":"","runs":5,"suites_covered":3,"avg_pct":75.1},{"model":"Nemotron-Labs-Cascade-3-30B-A3B-BF16.gguf","rocket":60.8,"submarine":65.8,"limit":85.0,"decision_routing":null,"decision_verdict":"","runs":3,"suites_covered":3,"avg_pct":70.5},{"model":"nemotron-cascade-3","rocket":54.9,"submarine":60.5,"limit":95.0,"decision_routing":null,"decision_verdict":"","runs":3,"suites_covered":3,"avg_pct":70.1},{"model":"qwen2.5:32b","rocket":52.9,"submarine":50.0,"limit":85.0,"decision_routing":null,"decision_verdict":"","runs":5,"suites_covered":3,"avg_pct":62.6},{"model":"Qwen3.5-4B","rocket":49.0,"submarine":63.2,"limit":30.0,"decision_routing":null,"decision_verdict":"","runs":3,"suites_covered":3,"avg_pct":47.4},{"model":"gemma4:12b","rocket":9.8,"submarine":50.0,"limit":30.0,"decision_routing":null,"decision_verdict":"","runs":5,"suites_covered":3,"avg_pct":29.9},{"model":"agentx:7b-plus","rocket":15.7,"submarine":7.9,"limit":45.0,"decision_routing":null,"decision_verdict":"","runs":3,"suites_covered":3,"avg_pct":22.9},{"model":"Ergo-6c3135eb-b13044-Q3_K_S-requant-1212","rocket":88.2,"submarine":null,"limit":100.0,"decision_routing":null,"decision_verdict":"","runs":2,"suites_covered":2,"avg_pct":94.1},{"model":"nemotron-3.5-lightning","rocket":84.3,"submarine":84.2,"limit":null,"decision_routing":null,"decision_verdict":"","runs":3,"suites_covered":2,"avg_pct":84.2},{"model":"AgentX-V4full-1120e-F16","rocket":72.5,"submarine":81.6,"limit":null,"decision_routing":null,"decision_verdict":"","runs":2,"suites_covered":2,"avg_pct":77.0},{"model":"unlabeled-gguf-blob","rocket":66.7,"submarine":76.3,"limit":null,"decision_routing":null,"decision_verdict":"","runs":8,"suites_covered":2,"avg_pct":71.5},{"model":"qwen3-ctx16k-1218","rocket":68.6,"submarine":71.1,"limit":null,"decision_routing":null,"decision_verdict":"","runs":2,"suites_covered":2,"avg_pct":69.8},{"model":"qwen2.5-ctx16k-1218","rocket":58.8,"submarine":55.3,"limit":null,"decision_routing":null,"decision_verdict":"","runs":2,"suites_covered":2,"avg_pct":57.0},{"model":"nemotron-3.5-lightning-ctx16k-1218","rocket":52.9,"submarine":55.3,"limit":null,"decision_routing":null,"decision_verdict":"","runs":2,"suites_covered":2,"avg_pct":54.1},{"model":"NVIDIA-Nemotron-3.5-Decision-8B-BF16","rocket":null,"submarine":null,"limit":null,"decision_routing":99.09,"decision_verdict":"PASS","runs":3,"suites_covered":1,"avg_pct":99.1},{"model":"granite-switch-4.1:q8-chat","rocket":null,"submarine":null,"limit":null,"decision_routing":98.83,"decision_verdict":"PASS","runs":2,"suites_covered":1,"avg_pct":98.8},{"model":"qwen2.5:7b","rocket":null,"submarine":null,"limit":null,"decision_routing":96.81,"decision_verdict":"PASS","runs":1,"suites_covered":1,"avg_pct":96.8},{"model":"Nemotron-Labs-Cascade-3-30B-A3B-Q4_K_M.gguf","rocket":null,"submarine":null,"limit":90.0,"decision_routing":null,"decision_verdict":"","runs":1,"suites_covered":1,"avg_pct":90.0},{"model":"GLM-5.3-Flash","rocket":82.4,"submarine":null,"limit":null,"decision_routing":null,"decision_verdict":"","runs":2,"suites_covered":1,"avg_pct":82.4},{"model":"nemotron3-nano4b:q4km","rocket":null,"submarine":null,"limit":null,"decision_routing":81.82,"decision_verdict":"FAIL","runs":1,"suites_covered":1,"avg_pct":81.8},{"model":"Ergo-6c3135eb-b13044-MXFP4","rocket":55.6,"submarine":null,"limit":null,"decision_routing":null,"decision_verdict":"","runs":2,"suites_covered":1,"avg_pct":55.6}],"rocket":[{"model":"nemochonk-nano","hw":"Apple M5 Ultra 256GB","arm":"tool","pass":51,"n":51,"pct":100.0,"tiers":"A:30/30 B:18/18 C:3/3","tier_c":"3/3","sph":882.3,"eff":16.7,"ctok":30539,"trunc":0,"tool_calls":57,"wall_s":208.1,"delta_vs_bare":9.8,"at":"12-21 04:39"},{"model":"glm-5.3-flash:ud-q3","hw":"Apple M5 Ultra 256GB","arm":"tool","pass":51,"n":51,"pct":100.0,"tiers":"A:30/30 B:18/18 C:3/3","tier_c":"3/3","sph":252.6,"eff":17.96,"ctok":28390,"trunc":0,"tool_calls":57,"wall_s":726.4,"delta_vs_bare":null,"at":"12-21 03:12"},{"model":"Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf+dflash2-xhigh","hw":"RTX 5090 32GB","arm":"tool","pass":50,"n":51,"pct":98.0,"tiers":"A:29/30 B:18/18 C:3/3","tier_c":"3/3","sph":330.3,"eff":12.31,"ctok":40612,"trunc":0,"tool_calls":70,"wall_s":544.9,"delta_vs_bare":3.9,"at":"12-26 07:49"},{"model":"agentx-v4:q4km-b13044-1207-ctx48k","hw":"NVIDIA DGX Spark GB10 128GB","arm":"tool","pass":50,"n":51,"pct":98.0,"tiers":"A:30/30 B:17/18 C:3/3","tier_c":"3/3","sph":26.4,"eff":6.05,"ctok":82679,"trunc":0,"tool_calls":62,"wall_s":6804.4,"delta_vs_bare":5.8,"at":"12-27 03:00"},{"model":"agentx-v4:q4km-b13044-1207-mtp","hw":"Local GPU","arm":"tool","pass":49,"n":51,"pct":96.1,"tiers":"A:30/30 B:16/18 C:3/3","tier_c":"3/3","sph":248.2,"eff":6.67,"ctok":73460,"trunc":0,"tool_calls":54,"wall_s":710.5,"delta_vs_bare":27.5,"at":"12-20 23:44"},{"model":"agentx-v4:q4km-b13044-1207-ctx48k","hw":"RTX 5090 32GB","arm":"tool","pass":49,"n":51,"pct":96.1,"tiers":"A:29/30 B:17/18 C:3/3","tier_c":"3/3","sph":185.1,"eff":13.15,"ctok":37273,"trunc":0,"tool_calls":63,"wall_s":953.1,"delta_vs_bare":3.9,"at":"12-26 13:00"},{"model":"agentx-v4:q4km-b13044-1207-ctx48k","hw":"RTX 3090 FE 24GB","arm":"tool","pass":49,"n":51,"pct":96.1,"tiers":"A:29/30 B:17/18 C:3/3","tier_c":"3/3","sph":108.1,"eff":7.3,"ctok":67135,"trunc":0,"tool_calls":58,"wall_s":1631.9,"delta_vs_bare":3.9,"at":"12-26 15:23"},{"model":"qwen4:35b-a3b-q4_K_M","hw":"Apple M5 Ultra 256GB","arm":"tool","pass":48,"n":51,"pct":94.1,"tiers":"A:28/30 B:17/18 C:3/3","tier_c":"3/3","sph":556.0,"eff":17.67,"ctok":27161,"trunc":0,"tool_calls":77,"wall_s":310.5,"delta_vs_bare":3.9,"at":"12-20 23:37"},{"model":"Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf+dflash2-xhigh","hw":"RTX 5090 32GB","arm":"bare","pass":48,"n":51,"pct":94.1,"tiers":"A:30/30 B:18/18 C:0/3","tier_c":"0/3","sph":126.7,"eff":2.11,"ctok":228022,"trunc":3,"tool_calls":0,"wall_s":1363.3,"delta_vs_bare":null,"at":"12-26 07:29"},{"model":"agentx-v3:27b-int4-1111","hw":"Apple M5 Ultra 256GB","arm":"bare","pass":48,"n":51,"pct":94.1,"tiers":"A:30/30 B:18/18 C:0/3","tier_c":"0/3","sph":88.5,"eff":2.0,"ctok":240534,"trunc":1,"tool_calls":0,"wall_s":1951.9,"delta_vs_bare":null,"at":"12-26 07:39"},{"model":"arete:27b-int4-1108","hw":"Apple M5 Max 128GB","arm":"tool","pass":48,"n":51,"pct":94.1,"tiers":"A:29/30 B:16/18 C:3/3","tier_c":"3/3","sph":83.0,"eff":9.63,"ctok":49857,"trunc":0,"tool_calls":71,"wall_s":2082.8,"delta_vs_bare":1.9,"at":"12-21 11:35"},{"model":"Muse-Glimmer-1.5-30B-INT4-Q4_K","hw":"Local GPU","arm":"bare","pass":48,"n":51,"pct":94.1,"tiers":"A:30/30 B:18/18 C:0/3","tier_c":"0/3","sph":18.2,"eff":2.03,"ctok":236348,"trunc":3,"tool_calls":0,"wall_s":16545.5,"delta_vs_bare":null,"at":"12-22 01:07"},{"model":"inkling-2-mini","hw":"RTX 5090 32GB","arm":"tool","pass":47,"n":51,"pct":92.2,"tiers":"A:30/30 B:14/18 C:3/3","tier_c":"3/3","sph":335.4,"eff":2.4,"ctok":195970,"trunc":4,"tool_calls":79,"wall_s":504.5,"delta_vs_bare":2.0,"at":"12-26 09:08"},{"model":"qwen4:35b-a3b-q4_K_M","hw":"Local GPU","arm":"tool","pass":47,"n":51,"pct":92.2,"tiers":"A:29/30 B:15/18 C:3/3","tier_c":"3/3","sph":243.6,"eff":11.71,"ctok":40130,"trunc":1,"tool_calls":67,"wall_s":694.3,"delta_vs_bare":2.0,"at":"12-23 18:28"},{"model":"qwen3.8:27b","hw":"Apple M5 Max 128GB","arm":"tool","pass":47,"n":51,"pct":92.2,"tiers":"A:29/30 B:15/18 C:3/3","tier_c":"3/3","sph":216.6,"eff":13.93,"ctok":33733,"trunc":0,"tool_calls":70,"wall_s":781.2,"delta_vs_bare":15.7,"at":"12-21 01:18"},{"model":"arete:27b-int4-1108","hw":"Apple M5 Ultra 256GB","arm":"tool","pass":47,"n":51,"pct":92.2,"tiers":"A:29/30 B:15/18 C:3/3","tier_c":"3/3","sph":185.9,"eff":12.18,"ctok":38593,"trunc":0,"tool_calls":63,"wall_s":910.3,"delta_vs_bare":0.0,"at":"12-26 10:37"},{"model":"agentx-v3:27b-int4-1111","hw":"Apple M5 Max 128GB","arm":"bare","pass":47,"n":51,"pct":92.2,"tiers":"A:29/30 B:18/18 C:0/3","tier_c":"0/3","sph":51.1,"eff":2.14,"ctok":219582,"trunc":2,"tool_calls":0,"wall_s":3308.3,"delta_vs_bare":null,"at":"12-26 08:02"},{"model":"agentx-v4:q4km-b13044-1207-ctx48k","hw":"RTX 5090 32GB","arm":"bare","pass":47,"n":51,"pct":92.2,"tiers":"A:29/30 B:18/18 C:0/3","tier_c":"0/3","sph":46.6,"eff":1.88,"ctok":250108,"trunc":2,"tool_calls":0,"wall_s":3628.6,"delta_vs_bare":null,"at":"12-26 11:17"},{"model":"arete:27b-int4-1108","hw":"Apple M5 Max 128GB","arm":"bare","pass":47,"n":51,"pct":92.2,"tiers":"A:30/30 B:17/18 C:0/3","tier_c":"0/3","sph":16.0,"eff":2.66,"ctok":176756,"trunc":4,"tool_calls":0,"wall_s":10553.3,"delta_vs_bare":null,"at":"12-21 10:28"},{"model":"agentx-v4:q4km-b13044-1207-ctx48k","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":47,"n":51,"pct":92.2,"tiers":"A:30/30 B:17/18 C:0/3","tier_c":"0/3","sph":4.9,"eff":1.14,"ctok":411410,"trunc":3,"tool_calls":0,"wall_s":34404.2,"delta_vs_bare":null,"at":"12-26 20:39"},{"model":"agentx-v3:27b-int4-1111","hw":"Apple M5 Ultra 256GB","arm":"tool","pass":46,"n":51,"pct":90.2,"tiers":"A:29/30 B:14/18 C:3/3","tier_c":"3/3","sph":370.3,"eff":9.04,"ctok":50895,"trunc":0,"tool_calls":62,"wall_s":447.2,"delta_vs_bare":-3.9,"at":"12-26 07:57"},{"model":"qwen4:35b-a3b-q4_K_M","hw":"RTX 5090 32GB","arm":"bare","pass":46,"n":51,"pct":90.2,"tiers":"A:29/30 B:17/18 C:0/3","tier_c":"0/3","sph":324.3,"eff":4.91,"ctok":93627,"trunc":5,"tool_calls":0,"wall_s":510.3,"delta_vs_bare":null,"at":"12-20 02:17"},{"model":"inkling-2-mini","hw":"RTX 5090 32GB","arm":"bare","pass":46,"n":51,"pct":90.2,"tiers":"A:30/30 B:16/18 C:0/3","tier_c":"0/3","sph":192.4,"eff":1.41,"ctok":327342,"trunc":5,"tool_calls":0,"wall_s":860.6,"delta_vs_bare":null,"at":"12-26 08:14"},{"model":"nemochonk-nano","hw":"Apple M5 Ultra 256GB","arm":"bare","pass":46,"n":51,"pct":90.2,"tiers":"A:28/30 B:18/18 C:0/3","tier_c":"0/3","sph":155.1,"eff":2.77,"ctok":166033,"trunc":5,"tool_calls":0,"wall_s":1067.7,"delta_vs_bare":null,"at":"12-21 09:07"},{"model":"qwen4:35b-a3b-q4_K_M","hw":"Local GPU","arm":"bare","pass":46,"n":51,"pct":90.2,"tiers":"A:29/30 B:17/18 C:0/3","tier_c":"0/3","sph":114.3,"eff":4.96,"ctok":92686,"trunc":4,"tool_calls":0,"wall_s":1449.6,"delta_vs_bare":null,"at":"12-22 13:48"},{"model":"agentx-v3:27b-int4-1111","hw":"Apple M5 Max 128GB","arm":"tool","pass":46,"n":51,"pct":90.2,"tiers":"A:29/30 B:14/18 C:3/3","tier_c":"3/3","sph":35.8,"eff":11.36,"ctok":40493,"trunc":0,"tool_calls":74,"wall_s":4625.7,"delta_vs_bare":-3.9,"at":"12-21 08:27"},{"model":"agentx-v4:q4km-b13044-1207-ctx48k","hw":"RTX 3090 FE 24GB","arm":"bare","pass":46,"n":51,"pct":90.2,"tiers":"A:30/30 B:16/18 C:0/3","tier_c":"0/3","sph":19.1,"eff":1.28,"ctok":358773,"trunc":4,"tool_calls":0,"wall_s":8684.1,"delta_vs_bare":null,"at":"12-26 13:43"},{"model":"DeepSeek-V4.1-Flash-1017","hw":"Local GPU","arm":"bare","pass":45,"n":51,"pct":88.2,"tiers":"A:28/30 B:17/18 C:0/3","tier_c":"0/3","sph":291.0,"eff":4.97,"ctok":90609,"trunc":6,"tool_calls":0,"wall_s":2103.6,"delta_vs_bare":null,"at":"12-13 11:10"},{"model":"DeepSeek-V4.1-Flash-1017","hw":"Local GPU","arm":"bare","pass":45,"n":51,"pct":88.2,"tiers":"A:28/30 B:17/18 C:0/3","tier_c":"0/3","sph":249.3,"eff":4.34,"ctok":103761,"trunc":6,"tool_calls":0,"wall_s":2397.9,"delta_vs_bare":null,"at":"12-20 08:34"},{"model":"arete:27b-int4-1108","hw":"Apple M5 Ultra 256GB","arm":"bare","pass":45,"n":51,"pct":88.2,"tiers":"A:29/30 B:16/18 C:0/3","tier_c":"0/3","sph":32.2,"eff":2.03,"ctok":222104,"trunc":3,"tool_calls":0,"wall_s":5030.0,"delta_vs_bare":null,"at":"12-26 09:33"},{"model":"glm-5.3-flash:ud-q3-ctx48k","hw":"Apple M5 Ultra 256GB","arm":"bare","pass":45,"n":51,"pct":88.2,"tiers":"A:28/30 B:17/18 C:0/3","tier_c":"0/3","sph":18.2,"eff":1.34,"ctok":334669,"trunc":6,"tool_calls":0,"wall_s":8907.5,"delta_vs_bare":null,"at":"12-26 14:10"},{"model":"Ergo-6c3135eb-b13044-Q3_K_S-requant-1212","hw":"Local GPU","arm":"bare","pass":45,"n":51,"pct":88.2,"tiers":"A:30/30 B:15/18 C:0/3","tier_c":"0/3","sph":1.8,"eff":0.78,"ctok":579610,"trunc":5,"tool_calls":0,"wall_s":90082.8,"delta_vs_bare":null,"at":"12-23 05:47"},{"model":"qwen3.6:35b","hw":"Apple M5 Max 128GB","arm":"tool","pass":44,"n":51,"pct":86.3,"tiers":"A:29/30 B:12/18 C:3/3","tier_c":"3/3","sph":98.3,"eff":5.31,"ctok":82803,"trunc":0,"tool_calls":51,"wall_s":1610.3,"delta_vs_bare":9.8,"at":"12-21 07:17"},{"model":"nemotron-3.5-lightning:latest","hw":"Apple M5 Ultra 256GB","arm":"tool","pass":43,"n":51,"pct":84.3,"tiers":"A:28/30 B:12/18 C:3/3","tier_c":"3/3","sph":426.6,"eff":6.2,"ctok":69342,"trunc":0,"tool_calls":86,"wall_s":362.8,"delta_vs_bare":23.5,"at":"12-21 06:01"},{"model":"DeepSeek-V4.1-Flash-1017","hw":"Local GPU","arm":"pack","pass":43,"n":51,"pct":84.3,"tiers":"A:27/30 B:16/18 C:0/3","tier_c":"0/3","sph":244.2,"eff":4.28,"ctok":100473,"trunc":8,"tool_calls":0,"wall_s":2408.6,"delta_vs_bare":null,"at":"12-13 11:21"},{"model":"NemoChonk-Nano-95B","hw":"Apple M5 Ultra 256GB","arm":"bare","pass":43,"n":51,"pct":84.3,"tiers":"A:27/30 B:16/18 C:0/3","tier_c":"0/3","sph":189.3,"eff":3.39,"ctok":126855,"trunc":8,"tool_calls":0,"wall_s":813.6,"delta_vs_bare":null,"at":"12-20 11:50"},{"model":"nemotron-3.5-lightning","hw":"Local GPU","arm":"tool","pass":43,"n":51,"pct":84.3,"tiers":"A:28/30 B:12/18 C:3/3","tier_c":"3/3","sph":146.8,"eff":5.02,"ctok":85729,"trunc":0,"tool_calls":84,"wall_s":1054.0,"delta_vs_bare":23.5,"at":"12-23 18:51"},{"model":"nemochonk-nano","hw":"Apple M5 Ultra 256GB","arm":"bare","pass":43,"n":51,"pct":84.3,"tiers":"A:27/30 B:16/18 C:0/3","tier_c":"0/3","sph":144.3,"eff":3.27,"ctok":131471,"trunc":8,"tool_calls":0,"wall_s":1070.9,"delta_vs_bare":null,"at":"12-20 19:40"},{"model":"GLM-5.3-Flash","hw":"Local GPU","arm":"pack","pass":42,"n":51,"pct":82.4,"tiers":"A:27/30 B:15/18 C:0/3","tier_c":"0/3","sph":116.3,"eff":4.21,"ctok":99785,"trunc":9,"tool_calls":0,"wall_s":4966.9,"delta_vs_bare":null,"at":"12-13 11:51"},{"model":"Inkling-2-Small","hw":"Local GPU","arm":"bare","pass":41,"n":51,"pct":80.4,"tiers":"A:28/30 B:13/18 C:0/3","tier_c":"0/3","sph":72.1,"eff":2.58,"ctok":159090,"trunc":10,"tool_calls":0,"wall_s":7835.0,"delta_vs_bare":null,"at":"12-20 11:39"},{"model":"qwen3:14b","hw":"RTX 3090 FE 24GB","arm":"tool","pass":41,"n":51,"pct":80.4,"tiers":"A:27/30 B:11/18 C:3/3","tier_c":"3/3","sph":59.9,"eff":2.42,"ctok":169706,"trunc":2,"tool_calls":49,"wall_s":2464.1,"delta_vs_bare":17.7,"at":"12-21 00:13"},{"model":"qwen4:35b-a3b-q4_K_M","hw":"Local GPU","arm":"bare","pass":41,"n":51,"pct":80.4,"tiers":"A:27/30 B:14/18 C:0/3","tier_c":"0/3","sph":53.6,"eff":6.22,"ctok":65899,"trunc":10,"tool_calls":0,"wall_s":2754.4,"delta_vs_bare":null,"at":"12-22 08:43"},{"model":"qwen3.6:35b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":39,"n":51,"pct":76.5,"tiers":"A:26/30 B:13/18 C:0/3","tier_c":"0/3","sph":44.4,"eff":1.84,"ctok":211531,"trunc":11,"tool_calls":0,"wall_s":3159.9,"delta_vs_bare":null,"at":"12-20 08:20"},{"model":"qwen3.8:27b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":39,"n":51,"pct":76.5,"tiers":"A:26/30 B:13/18 C:0/3","tier_c":"0/3","sph":32.8,"eff":2.22,"ctok":175514,"trunc":10,"tool_calls":0,"wall_s":4278.8,"delta_vs_bare":null,"at":"12-21 05:11"},{"model":"qwen3.8:27b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":39,"n":51,"pct":76.5,"tiers":"A:26/30 B:13/18 C:0/3","tier_c":"0/3","sph":32.6,"eff":2.22,"ctok":175514,"trunc":10,"tool_calls":0,"wall_s":4305.9,"delta_vs_bare":null,"at":"12-21 01:41"},{"model":"qwen3.6-nothink:latest","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":39,"n":51,"pct":76.5,"tiers":"A:26/30 B:13/18 C:0/3","tier_c":"0/3","sph":18.1,"eff":1.84,"ctok":211531,"trunc":11,"tool_calls":0,"wall_s":7748.1,"delta_vs_bare":null,"at":"12-20 06:04"},{"model":"qwen3.6:35b","hw":"RTX 5090 32GB","arm":"bare","pass":38,"n":51,"pct":74.5,"tiers":"A:25/30 B:13/18 C:0/3","tier_c":"0/3","sph":132.2,"eff":1.6,"ctok":236781,"trunc":11,"tool_calls":0,"wall_s":1035.3,"delta_vs_bare":null,"at":"12-20 05:32"},{"model":"Inkling-2-Mini-Q8_0-b12649","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":38,"n":51,"pct":74.5,"tiers":"A:27/30 B:11/18 C:0/3","tier_c":"0/3","sph":29.7,"eff":2.19,"ctok":173717,"trunc":13,"tool_calls":0,"wall_s":8946.6,"delta_vs_bare":null,"at":"12-20 18:30"},{"model":"AgentX-V4full-1120e-b13044-Q5_K_M.gguf","hw":"Local GPU","arm":"bare","pass":38,"n":51,"pct":74.5,"tiers":"A:27/30 B:11/18 C:0/3","tier_c":"0/3","sph":7.8,"eff":1.92,"ctok":197778,"trunc":13,"tool_calls":0,"wall_s":17540.3,"delta_vs_bare":null,"at":"12-22 22:43"},{"model":"GLM-5.3-Flash","hw":"Local GPU","arm":"bare","pass":37,"n":51,"pct":72.5,"tiers":"A:25/30 B:12/18 C:0/3","tier_c":"0/3","sph":81.0,"eff":3.29,"ctok":112353,"trunc":14,"tool_calls":0,"wall_s":6165.0,"delta_vs_bare":null,"at":"12-13 11:29"},{"model":"AgentX-V4full-1120e-F16","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":37,"n":51,"pct":72.5,"tiers":"A:25/30 B:12/18 C:0/3","tier_c":"0/3","sph":6.1,"eff":2.06,"ctok":180040,"trunc":14,"tool_calls":0,"wall_s":42637.3,"delta_vs_bare":null,"at":"12-21 22:40"},{"model":"agentx-v4:q4km-b13044-1207-mtp","hw":"Local GPU","arm":"bare","pass":35,"n":51,"pct":68.6,"tiers":"A:25/30 B:10/18 C:0/3","tier_c":"0/3","sph":67.2,"eff":1.81,"ctok":193665,"trunc":16,"tool_calls":0,"wall_s":1875.7,"delta_vs_bare":null,"at":"12-20 00:57"},{"model":"agentx-v4:q4km-b13044-1207","hw":"Local GPU","arm":"bare","pass":35,"n":51,"pct":68.6,"tiers":"A:26/30 B:9/18 C:0/3","tier_c":"0/3","sph":29.3,"eff":1.78,"ctok":197170,"trunc":16,"tool_calls":0,"wall_s":4302.3,"delta_vs_bare":null,"at":"12-20 03:43"},{"model":"qwen3-ctx16k-1218","hw":"Local GPU","arm":"pack","pass":35,"n":51,"pct":68.6,"tiers":"A:26/30 B:9/18 C:0/3","tier_c":"0/3","sph":17.8,"eff":2.17,"ctok":161565,"trunc":14,"tool_calls":0,"wall_s":26789.3,"delta_vs_bare":null,"at":"12-19 00:41"},{"model":"unlabeled-gguf-blob","hw":"Local GPU","arm":"pack","pass":34,"n":51,"pct":66.7,"tiers":"A:25/30 B:9/18 C:0/3","tier_c":"0/3","sph":37.6,"eff":2.4,"ctok":141650,"trunc":17,"tool_calls":0,"wall_s":12476.1,"delta_vs_bare":null,"at":"12-18 21:26"},{"model":"granite-switch-4.1-8b-Q8_0","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":33,"n":51,"pct":64.7,"tiers":"A:25/30 B:8/18 C:0/3","tier_c":"0/3","sph":127.2,"eff":10.25,"ctok":32201,"trunc":1,"tool_calls":0,"wall_s":1726.1,"delta_vs_bare":null,"at":"12-20 11:24"},{"model":"granite-switch-4.1-8b-Q8_0.gguf","hw":"RTX 5090 32GB","arm":"bare","pass":33,"n":51,"pct":64.7,"tiers":"A:25/30 B:8/18 C:0/3","tier_c":"0/3","sph":118.5,"eff":5.78,"ctok":57056,"trunc":1,"tool_calls":0,"wall_s":1002.8,"delta_vs_bare":null,"at":"12-26 08:53"},{"model":"qwen3:8b","hw":"RTX 3090 FE 24GB","arm":"tool","pass":33,"n":51,"pct":64.7,"tiers":"A:22/30 B:10/18 C:1/3","tier_c":"1/3","sph":53.4,"eff":1.36,"ctok":242435,"trunc":3,"tool_calls":42,"wall_s":2224.3,"delta_vs_bare":29.4,"at":"12-21 01:42"},{"model":"cascade3-bf16-14k-1220","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":32,"n":51,"pct":62.7,"tiers":"A:26/30 B:6/18 C:0/3","tier_c":"0/3","sph":9.0,"eff":0.9,"ctok":355468,"trunc":19,"tool_calls":0,"wall_s":12744.6,"delta_vs_bare":null,"at":"12-21 07:00"},{"model":"qwen3:14b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":32,"n":51,"pct":62.7,"tiers":"A:23/30 B:9/18 C:0/3","tier_c":"0/3","sph":8.7,"eff":1.38,"ctok":231849,"trunc":14,"tool_calls":0,"wall_s":13322.4,"delta_vs_bare":null,"at":"12-20 04:54"},{"model":"nemotron-3.5-lightning:latest","hw":"Local GPU","arm":"bare","pass":31,"n":51,"pct":60.8,"tiers":"A:23/30 B:8/18 C:0/3","tier_c":"0/3","sph":43.6,"eff":1.36,"ctok":228673,"trunc":19,"tool_calls":0,"wall_s":2559.2,"delta_vs_bare":null,"at":"12-22 10:32"},{"model":"Nemotron-Labs-Cascade-3-30B-A3B-BF16.gguf","hw":"Local GPU","arm":"bare","pass":31,"n":51,"pct":60.8,"tiers":"A:22/30 B:9/18 C:0/3","tier_c":"0/3","sph":6.3,"eff":0.86,"ctok":360303,"trunc":19,"tool_calls":0,"wall_s":17798.9,"delta_vs_bare":null,"at":"12-23 14:29"},{"model":"nemotron-3.5-lightning:latest","hw":"RTX 5090 32GB","arm":"bare","pass":30,"n":51,"pct":58.8,"tiers":"A:21/30 B:9/18 C:0/3","tier_c":"0/3","sph":164.1,"eff":1.25,"ctok":239230,"trunc":20,"tool_calls":0,"wall_s":658.2,"delta_vs_bare":null,"at":"12-20 03:50"},{"model":"qwen2.5-ctx16k-1218","hw":"Local GPU","arm":"pack","pass":30,"n":51,"pct":58.8,"tiers":"A:21/30 B:9/18 C:0/3","tier_c":"0/3","sph":64.6,"eff":16.86,"ctok":17792,"trunc":0,"tool_calls":0,"wall_s":6296.3,"delta_vs_bare":null,"at":"12-18 20:59"},{"model":"Nemotron-Labs-Cascade-3-30B-A3B-Q8_0.gguf","hw":"Local GPU","arm":"bare","pass":30,"n":51,"pct":58.8,"tiers":"A:22/30 B:8/18 C:0/3","tier_c":"0/3","sph":15.9,"eff":0.79,"ctok":380074,"trunc":21,"tool_calls":0,"wall_s":6800.7,"delta_vs_bare":null,"at":"12-23 07:19"},{"model":"granite-switch-4.1-8b-Q8_0.gguf","hw":"RTX 5090 32GB","arm":"tool","pass":29,"n":51,"pct":56.9,"tiers":"A:23/30 B:3/18 C:3/3","tier_c":"3/3","sph":443.3,"eff":21.02,"ctok":13795,"trunc":0,"tool_calls":52,"wall_s":235.5,"delta_vs_bare":-7.8,"at":"12-26 09:02"},{"model":"Ergo-6c3135eb-b13044-MXFP4","hw":"Local GPU","arm":"pack","pass":10,"n":18,"pct":55.6,"tiers":"A:0/0 B:10/18 C:0/0","tier_c":"0/0","sph":7.6,"eff":2.76,"ctok":36198,"trunc":8,"tool_calls":0,"wall_s":27584.3,"delta_vs_bare":null,"at":"12-12 20:54"},{"model":"nemotron-cascade-3","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":28,"n":51,"pct":54.9,"tiers":"A:21/30 B:7/18 C:0/3","tier_c":"0/3","sph":26.2,"eff":1.15,"ctok":243132,"trunc":23,"tool_calls":0,"wall_s":14770.9,"delta_vs_bare":null,"at":"12-20 16:27"},{"model":"nemotron-3.5-lightning-ctx16k-1218","hw":"Local GPU","arm":"pack","pass":27,"n":51,"pct":52.9,"tiers":"A:22/30 B:5/18 C:0/3","tier_c":"0/3","sph":52.5,"eff":1.4,"ctok":193288,"trunc":24,"tool_calls":0,"wall_s":7036.5,"delta_vs_bare":null,"at":"12-18 20:06"},{"model":"qwen2.5:32b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":27,"n":51,"pct":52.9,"tiers":"A:21/30 B:6/18 C:0/3","tier_c":"0/3","sph":48.4,"eff":12.91,"ctok":20908,"trunc":0,"tool_calls":0,"wall_s":2008.2,"delta_vs_bare":null,"at":"12-21 01:47"},{"model":"cascade3:q4km","hw":"Local GPU","arm":"bare","pass":27,"n":51,"pct":52.9,"tiers":"A:18/30 B:9/18 C:0/3","tier_c":"0/3","sph":8.6,"eff":0.33,"ctok":829974,"trunc":20,"tool_calls":0,"wall_s":11296.7,"delta_vs_bare":null,"at":"12-22 06:11"},{"model":"qwen2.5:32b","hw":"RTX 3090 FE 24GB","arm":"tool","pass":26,"n":51,"pct":51.0,"tiers":"A:20/30 B:6/18 C:0/3","tier_c":"0/3","sph":126.3,"eff":38.6,"ctok":6735,"trunc":0,"tool_calls":73,"wall_s":740.8,"delta_vs_bare":-1.9,"at":"12-21 04:57"},{"model":"Qwen3.5-4B","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":25,"n":51,"pct":49.0,"tiers":"A:18/30 B:7/18 C:0/3","tier_c":"0/3","sph":28.4,"eff":0.85,"ctok":295275,"trunc":25,"tool_calls":0,"wall_s":12345.1,"delta_vs_bare":null,"at":"12-20 12:47"},{"model":"unlabeled-gguf-blob","hw":"Local GPU","arm":"pack","pass":24,"n":51,"pct":47.1,"tiers":"A:16/30 B:8/18 C:0/3","tier_c":"0/3","sph":53.3,"eff":1.51,"ctok":158498,"trunc":15,"tool_calls":0,"wall_s":6244.8,"delta_vs_bare":null,"at":"12-18 20:36"},{"model":"cascade3:q4km","hw":"Local GPU","arm":"bare","pass":23,"n":51,"pct":45.1,"tiers":"A:18/30 B:5/18 C:0/3","tier_c":"0/3","sph":22.1,"eff":0.87,"ctok":264245,"trunc":28,"tool_calls":0,"wall_s":3754.2,"delta_vs_bare":null,"at":"12-22 17:06"},{"model":"qwen3:8b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":18,"n":51,"pct":35.3,"tiers":"A:13/30 B:5/18 C:0/3","tier_c":"0/3","sph":7.9,"eff":0.7,"ctok":257835,"trunc":20,"tool_calls":0,"wall_s":8177.9,"delta_vs_bare":null,"at":"12-20 15:59"},{"model":"unlabeled-gguf-blob","hw":"Local GPU","arm":"pack","pass":11,"n":51,"pct":21.6,"tiers":"A:11/30 B:0/18 C:0/3","tier_c":"0/3","sph":79.9,"eff":7.27,"ctok":15139,"trunc":1,"tool_calls":0,"wall_s":1077.1,"delta_vs_bare":null,"at":"12-18 20:53"},{"model":"agentx:7b-plus","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":8,"n":51,"pct":15.7,"tiers":"A:7/30 B:1/18 C:0/3","tier_c":"0/3","sph":32.0,"eff":6.08,"ctok":13164,"trunc":1,"tool_calls":0,"wall_s":901.1,"delta_vs_bare":null,"at":"12-20 13:55"},{"model":"gemma4:12b","hw":"RTX 5090 32GB","arm":"bare","pass":5,"n":51,"pct":9.8,"tiers":"A:5/29 B:0/18 C:0/3","tier_c":"0/3","sph":6.1,"eff":0.13,"ctok":376945,"trunc":45,"tool_calls":0,"wall_s":2931.9,"delta_vs_bare":null,"at":"12-20 08:14"},{"model":"gemma4:12b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":4,"n":51,"pct":7.8,"tiers":"A:4/29 B:0/18 C:0/3","tier_c":"0/3","sph":0.9,"eff":0.1,"ctok":381913,"trunc":46,"tool_calls":0,"wall_s":15530.1,"delta_vs_bare":null,"at":"12-23 16:59"},{"model":"Ergo-6c3135eb-b13044-MXFP4","hw":"Local GPU","arm":"pack","pass":0,"n":3,"pct":0.0,"tiers":"A:0/0 B:0/0 C:0/3","tier_c":"0/3","sph":0.0,"eff":0.0,"ctok":9000,"trunc":3,"tool_calls":0,"wall_s":4358.8,"delta_vs_bare":null,"at":"12-12 21:19"},{"model":"qwen3.8:27b","hw":"Local GPU","arm":"bare","pass":0,"n":51,"pct":0.0,"tiers":"A:0/0 B:0/0 C:0/0","tier_c":"0/0","sph":0.0,"eff":0.0,"ctok":0,"trunc":0,"tool_calls":0,"wall_s":0.0,"delta_vs_bare":null,"at":"12-20 00:19"},{"model":"unlabeled-gguf-blob","hw":"Local GPU","arm":"pack","pass":0,"n":51,"pct":0.0,"tiers":"A:0/30 B:0/18 C:0/3","tier_c":"0/3","sph":0.0,"eff":0.0,"ctok":306000,"trunc":51,"tool_calls":0,"wall_s":15171.8,"delta_vs_bare":null,"at":"12-18 23:20"}],"submarine":[{"model":"qwen4:35b-a3b-q4_K_M","hw":"Apple M5 Ultra 256GB","arm":"tool","pass":38,"n":38,"pct":100.0,"tiers":"A:15/15 B:18/18 C:5/5","tier_c":"5/5","sph":850.8,"eff":21.54,"ctok":17643,"trunc":0,"tool_calls":48,"wall_s":160.8,"delta_vs_bare":5.3,"at":"12-21 11:08"},{"model":"qwen4:35b-a3b-q4_K_M","hw":"Local GPU","arm":"tool","pass":38,"n":38,"pct":100.0,"tiers":"A:15/15 B:18/18 C:5/5","tier_c":"5/5","sph":447.6,"eff":22.9,"ctok":16591,"trunc":0,"tool_calls":44,"wall_s":305.4,"delta_vs_bare":5.3,"at":"12-23 18:33"},{"model":"inkling-2-mini","hw":"RTX 5090 32GB","arm":"bare","pass":38,"n":38,"pct":100.0,"tiers":"A:15/15 B:18/18 C:5/5","tier_c":"5/5","sph":358.9,"eff":2.93,"ctok":129871,"trunc":0,"tool_calls":0,"wall_s":381.0,"delta_vs_bare":null,"at":"12-26 08:20"},{"model":"Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf+dflash2-xhigh","hw":"RTX 5090 32GB","arm":"bare","pass":38,"n":38,"pct":100.0,"tiers":"A:15/15 B:18/18 C:5/5","tier_c":"5/5","sph":200.5,"eff":3.7,"ctok":102787,"trunc":0,"tool_calls":0,"wall_s":682.4,"delta_vs_bare":null,"at":"12-26 07:40"},{"model":"agentx-v4:q4km-b13044-1207-ctx48k","hw":"RTX 3090 FE 24GB","arm":"tool","pass":38,"n":38,"pct":100.0,"tiers":"A:15/15 B:18/18 C:5/5","tier_c":"5/5","sph":159.5,"eff":10.76,"ctok":35317,"trunc":0,"tool_calls":46,"wall_s":857.6,"delta_vs_bare":5.3,"at":"12-26 15:37"},{"model":"agentx-v4:q4km-b13044-1207-ctx48k","hw":"NVIDIA DGX Spark GB10 128GB","arm":"tool","pass":38,"n":38,"pct":100.0,"tiers":"A:15/15 B:18/18 C:5/5","tier_c":"5/5","sph":47.4,"eff":10.76,"ctok":35315,"trunc":0,"tool_calls":48,"wall_s":2885.9,"delta_vs_bare":5.3,"at":"12-27 03:48"},{"model":"Muse-Glimmer-1.5-30B-INT4-Q4_K","hw":"Local GPU","arm":"bare","pass":38,"n":38,"pct":100.0,"tiers":"A:15/15 B:18/18 C:5/5","tier_c":"5/5","sph":37.0,"eff":3.74,"ctok":101648,"trunc":0,"tool_calls":0,"wall_s":6970.5,"delta_vs_bare":null,"at":"12-22 02:08"},{"model":"nemochonk-nano","hw":"Apple M5 Ultra 256GB","arm":"tool","pass":37,"n":38,"pct":97.4,"tiers":"A:15/15 B:17/18 C:5/5","tier_c":"5/5","sph":924.1,"eff":17.35,"ctok":21326,"trunc":0,"tool_calls":41,"wall_s":143.7,"delta_vs_bare":2.7,"at":"12-21 08:49"},{"model":"arete:27b-int4-1108","hw":"Apple M5 Ultra 256GB","arm":"tool","pass":37,"n":38,"pct":97.4,"tiers":"A:15/15 B:17/18 C:5/5","tier_c":"5/5","sph":237.4,"eff":15.61,"ctok":23703,"trunc":0,"tool_calls":47,"wall_s":561.0,"delta_vs_bare":5.3,"at":"12-26 10:46"},{"model":"qwen3.8:27b","hw":"Apple M5 Max 128GB","arm":"tool","pass":37,"n":38,"pct":97.4,"tiers":"A:15/15 B:17/18 C:5/5","tier_c":"5/5","sph":226.8,"eff":13.57,"ctok":27268,"trunc":0,"tool_calls":52,"wall_s":586.9,"delta_vs_bare":5.3,"at":"12-24 20:37"},{"model":"agentx-v3:27b-int4-1111","hw":"Apple M5 Ultra 256GB","arm":"bare","pass":37,"n":38,"pct":97.4,"tiers":"A:15/15 B:17/18 C:5/5","tier_c":"5/5","sph":201.9,"eff":4.37,"ctok":84576,"trunc":0,"tool_calls":0,"wall_s":659.6,"delta_vs_bare":null,"at":"12-26 07:50"},{"model":"glm-5.3-flash:ud-q3","hw":"Apple M5 Ultra 256GB","arm":"tool","pass":37,"n":38,"pct":97.4,"tiers":"A:15/15 B:17/18 C:5/5","tier_c":"5/5","sph":188.9,"eff":16.62,"ctok":22259,"trunc":0,"tool_calls":42,"wall_s":705.3,"delta_vs_bare":null,"at":"12-21 09:56"},{"model":"qwen3.8:27b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"tool","pass":37,"n":38,"pct":97.4,"tiers":"A:15/15 B:17/18 C:5/5","tier_c":"5/5","sph":182.2,"eff":13.95,"ctok":26532,"trunc":0,"tool_calls":50,"wall_s":730.7,"delta_vs_bare":5.3,"at":"12-21 08:59"},{"model":"qwen3.8:27b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"tool","pass":37,"n":38,"pct":97.4,"tiers":"A:15/15 B:17/18 C:5/5","tier_c":"5/5","sph":179.2,"eff":13.95,"ctok":26532,"trunc":0,"tool_calls":50,"wall_s":742.9,"delta_vs_bare":5.3,"at":"12-23 03:15"},{"model":"agentx-v3:27b-int4-1111","hw":"Apple M5 Ultra 256GB","arm":"tool","pass":36,"n":38,"pct":94.7,"tiers":"A:15/15 B:16/18 C:5/5","tier_c":"5/5","sph":459.1,"eff":10.34,"ctok":34824,"trunc":0,"tool_calls":46,"wall_s":282.3,"delta_vs_bare":-2.7,"at":"12-26 08:02"},{"model":"DeepSeek-V4.1-Flash-1017","hw":"Local GPU","arm":"bare","pass":36,"n":38,"pct":94.7,"tiers":"A:15/15 B:18/18 C:3/5","tier_c":"3/5","sph":353.4,"eff":6.2,"ctok":58064,"trunc":2,"tool_calls":0,"wall_s":1377.7,"delta_vs_bare":null,"at":"12-20 08:40"},{"model":"Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf+dflash2-xhigh","hw":"RTX 5090 32GB","arm":"tool","pass":36,"n":38,"pct":94.7,"tiers":"A:15/15 B:16/18 C:5/5","tier_c":"5/5","sph":336.3,"eff":14.99,"ctok":24020,"trunc":0,"tool_calls":54,"wall_s":385.4,"delta_vs_bare":-5.3,"at":"12-26 07:56"},{"model":"nemochonk-nano","hw":"Apple M5 Ultra 256GB","arm":"bare","pass":36,"n":38,"pct":94.7,"tiers":"A:15/15 B:17/18 C:4/5","tier_c":"4/5","sph":254.0,"eff":4.81,"ctok":74906,"trunc":1,"tool_calls":0,"wall_s":508.8,"delta_vs_bare":null,"at":"12-20 19:48"},{"model":"qwen3.6:35b","hw":"Apple M5 Max 128GB","arm":"tool","pass":36,"n":38,"pct":94.7,"tiers":"A:15/15 B:16/18 C:5/5","tier_c":"5/5","sph":217.4,"eff":5.36,"ctok":67174,"trunc":0,"tool_calls":44,"wall_s":596.0,"delta_vs_bare":13.1,"at":"12-24 20:47"},{"model":"qwen4:35b-a3b-q4_K_M","hw":"Local GPU","arm":"bare","pass":36,"n":38,"pct":94.7,"tiers":"A:15/15 B:17/18 C:4/5","tier_c":"4/5","sph":209.8,"eff":8.86,"ctok":40651,"trunc":1,"tool_calls":0,"wall_s":618.0,"delta_vs_bare":null,"at":"12-22 13:58"},{"model":"agentx-v4:q4km-b13044-1207-ctx48k","hw":"RTX 5090 32GB","arm":"tool","pass":36,"n":38,"pct":94.7,"tiers":"A:15/15 B:16/18 C:5/5","tier_c":"5/5","sph":198.6,"eff":14.75,"ctok":24407,"trunc":0,"tool_calls":50,"wall_s":652.5,"delta_vs_bare":0.0,"at":"12-26 13:11"},{"model":"agentx-v3:27b-int4-1111","hw":"Apple M5 Max 128GB","arm":"bare","pass":36,"n":38,"pct":94.7,"tiers":"A:15/15 B:17/18 C:4/5","tier_c":"4/5","sph":91.6,"eff":4.1,"ctok":87849,"trunc":0,"tool_calls":0,"wall_s":1413.6,"delta_vs_bare":null,"at":"12-26 08:26"},{"model":"agentx-v4:q4km-b13044-1207-ctx48k","hw":"RTX 5090 32GB","arm":"bare","pass":36,"n":38,"pct":94.7,"tiers":"A:15/15 B:16/18 C:5/5","tier_c":"5/5","sph":89.7,"eff":3.8,"ctok":94826,"trunc":0,"tool_calls":0,"wall_s":1445.3,"delta_vs_bare":null,"at":"12-26 11:41"},{"model":"qwen4:35b-a3b-q4_K_M","hw":"RTX 5090 32GB","arm":"bare","pass":35,"n":38,"pct":92.1,"tiers":"A:15/15 B:16/18 C:4/5","tier_c":"4/5","sph":526.8,"eff":8.24,"ctok":42455,"trunc":1,"tool_calls":0,"wall_s":239.1,"delta_vs_bare":null,"at":"12-20 02:21"},{"model":"DeepSeek-V4.1-Flash-1017","hw":"Local GPU","arm":"pack","pass":35,"n":38,"pct":92.1,"tiers":"A:15/15 B:18/18 C:2/5","tier_c":"2/5","sph":336.3,"eff":6.04,"ctok":57903,"trunc":3,"tool_calls":0,"wall_s":1430.0,"delta_vs_bare":null,"at":"12-18 23:12"},{"model":"NemoChonk-Nano-95B","hw":"Apple M5 Ultra 256GB","arm":"bare","pass":35,"n":38,"pct":92.1,"tiers":"A:15/15 B:17/18 C:3/5","tier_c":"3/5","sph":244.7,"eff":4.65,"ctok":75300,"trunc":2,"tool_calls":0,"wall_s":510.8,"delta_vs_bare":null,"at":"12-20 11:59"},{"model":"qwen3.6-nothink:latest","hw":"NVIDIA DGX Spark GB10 128GB","arm":"tool","pass":35,"n":38,"pct":92.1,"tiers":"A:15/15 B:15/18 C:5/5","tier_c":"5/5","sph":165.8,"eff":6.27,"ctok":55822,"trunc":0,"tool_calls":40,"wall_s":759.8,"delta_vs_bare":15.8,"at":"12-21 09:57"},{"model":"qwen3.6:35b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"tool","pass":35,"n":38,"pct":92.1,"tiers":"A:15/15 B:15/18 C:5/5","tier_c":"5/5","sph":164.5,"eff":6.27,"ctok":55822,"trunc":0,"tool_calls":40,"wall_s":765.6,"delta_vs_bare":10.5,"at":"12-21 08:59"},{"model":"qwen3.6:35b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"tool","pass":35,"n":38,"pct":92.1,"tiers":"A:15/15 B:15/18 C:5/5","tier_c":"5/5","sph":162.9,"eff":6.27,"ctok":55822,"trunc":0,"tool_calls":40,"wall_s":773.4,"delta_vs_bare":10.5,"at":"12-23 03:27"},{"model":"qwen3.8:27b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":35,"n":38,"pct":92.1,"tiers":"A:15/15 B:18/18 C:2/5","tier_c":"2/5","sph":53.2,"eff":3.5,"ctok":99882,"trunc":2,"tool_calls":0,"wall_s":2370.5,"delta_vs_bare":null,"at":"12-21 05:50"},{"model":"qwen3.8:27b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":35,"n":38,"pct":92.1,"tiers":"A:15/15 B:18/18 C:2/5","tier_c":"2/5","sph":52.8,"eff":3.5,"ctok":99882,"trunc":2,"tool_calls":0,"wall_s":2386.4,"delta_vs_bare":null,"at":"12-21 02:21"},{"model":"arete:27b-int4-1108","hw":"Apple M5 Ultra 256GB","arm":"bare","pass":35,"n":38,"pct":92.1,"tiers":"A:14/15 B:17/18 C:4/5","tier_c":"4/5","sph":42.9,"eff":2.68,"ctok":130365,"trunc":0,"tool_calls":0,"wall_s":2935.9,"delta_vs_bare":null,"at":"12-26 10:22"},{"model":"agentx-v4:q4km-b13044-1207-ctx48k","hw":"RTX 3090 FE 24GB","arm":"bare","pass":35,"n":38,"pct":92.1,"tiers":"A:14/15 B:17/18 C:4/5","tier_c":"4/5","sph":28.9,"eff":1.94,"ctok":180561,"trunc":1,"tool_calls":0,"wall_s":4356.5,"delta_vs_bare":null,"at":"12-26 14:56"},{"model":"arete:27b-int4-1108","hw":"Apple M5 Max 128GB","arm":"bare","pass":35,"n":38,"pct":92.1,"tiers":"A:14/15 B:16/18 C:5/5","tier_c":"5/5","sph":24.8,"eff":2.94,"ctok":118982,"trunc":0,"tool_calls":0,"wall_s":5076.7,"delta_vs_bare":null,"at":"12-26 10:02"},{"model":"agentx-v4:q4km-b13044-1207-ctx48k","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":35,"n":38,"pct":92.1,"tiers":"A:14/15 B:17/18 C:4/5","tier_c":"4/5","sph":7.9,"eff":1.82,"ctok":192223,"trunc":1,"tool_calls":0,"wall_s":16005.2,"delta_vs_bare":null,"at":"12-27 01:06"},{"model":"inkling-2-mini","hw":"RTX 5090 32GB","arm":"tool","pass":34,"n":38,"pct":89.5,"tiers":"A:15/15 B:15/18 C:4/4","tier_c":"4/4","sph":625.1,"eff":5.74,"ctok":59235,"trunc":0,"tool_calls":77,"wall_s":195.8,"delta_vs_bare":-10.5,"at":"12-26 09:08"},{"model":"Inkling-2-Small","hw":"Local GPU","arm":"bare","pass":34,"n":38,"pct":89.5,"tiers":"A:15/15 B:18/18 C:1/5","tier_c":"1/5","sph":104.5,"eff":3.85,"ctok":88245,"trunc":4,"tool_calls":0,"wall_s":4494.7,"delta_vs_bare":null,"at":"12-20 11:59"},{"model":"agentx-v4:q4km-b13044-1207","hw":"Local GPU","arm":"bare","pass":33,"n":38,"pct":86.8,"tiers":"A:14/15 B:18/18 C:1/5","tier_c":"1/5","sph":50.4,"eff":3.07,"ctok":107336,"trunc":4,"tool_calls":0,"wall_s":2357.1,"delta_vs_bare":null,"at":"12-20 04:22"},{"model":"nemotron-3.5-lightning","hw":"NVIDIA DGX Spark GB10 128GB","arm":"tool","pass":32,"n":38,"pct":84.2,"tiers":"A:15/15 B:13/18 C:4/5","tier_c":"4/5","sph":136.6,"eff":4.08,"ctok":78424,"trunc":0,"tool_calls":77,"wall_s":843.1,"delta_vs_bare":23.7,"at":"12-21 10:37"},{"model":"nemotron-3.5-lightning","hw":"Local GPU","arm":"tool","pass":32,"n":38,"pct":84.2,"tiers":"A:15/15 B:12/18 C:5/5","tier_c":"5/5","sph":129.7,"eff":4.3,"ctok":74369,"trunc":0,"tool_calls":73,"wall_s":888.4,"delta_vs_bare":23.7,"at":"12-23 19:06"},{"model":"agentx-v4:q4km-b13044-1207-mtp","hw":"Local GPU","arm":"bare","pass":32,"n":38,"pct":84.2,"tiers":"A:14/15 B:17/18 C:1/5","tier_c":"1/5","sph":109.6,"eff":2.96,"ctok":108193,"trunc":5,"tool_calls":0,"wall_s":1050.7,"delta_vs_bare":null,"at":"12-20 01:14"},{"model":"Inkling-2-Mini-Q8_0-b12649","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":32,"n":38,"pct":84.2,"tiers":"A:15/15 B:16/18 C:1/5","tier_c":"1/5","sph":37.7,"eff":2.79,"ctok":114539,"trunc":6,"tool_calls":0,"wall_s":5923.4,"delta_vs_bare":null,"at":"12-20 22:27"},{"model":"glm-5.3-flash:ud-q3-ctx48k","hw":"Apple M5 Ultra 256GB","arm":"bare","pass":32,"n":38,"pct":84.2,"tiers":"A:14/15 B:15/18 C:3/5","tier_c":"3/5","sph":20.1,"eff":1.36,"ctok":236048,"trunc":5,"tool_calls":0,"wall_s":5720.0,"delta_vs_bare":null,"at":"12-26 15:45"},{"model":"qwen3.6:35b","hw":"RTX 5090 32GB","arm":"bare","pass":31,"n":38,"pct":81.6,"tiers":"A:13/15 B:16/18 C:2/5","tier_c":"2/5","sph":142.0,"eff":1.72,"ctok":180732,"trunc":7,"tool_calls":0,"wall_s":785.8,"delta_vs_bare":null,"at":"12-20 05:45"},{"model":"AgentX-V4full-1120e-F16","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":31,"n":38,"pct":81.6,"tiers":"A:15/15 B:15/18 C:1/5","tier_c":"1/5","sph":7.8,"eff":2.58,"ctok":120142,"trunc":6,"tool_calls":0,"wall_s":28475.1,"delta_vs_bare":null,"at":"12-22 02:40"},{"model":"cascade3:q4km","hw":"Local GPU","arm":"bare","pass":30,"n":38,"pct":78.9,"tiers":"A:15/15 B:14/18 C:1/5","tier_c":"1/5","sph":20.9,"eff":0.78,"ctok":386611,"trunc":6,"tool_calls":0,"wall_s":5175.3,"delta_vs_bare":null,"at":"12-22 07:38"},{"model":"cascade3-bf16-14k-1220","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":30,"n":38,"pct":78.9,"tiers":"A:15/15 B:15/18 C:0/5","tier_c":"0/5","sph":14.3,"eff":1.42,"ctok":210884,"trunc":8,"tool_calls":0,"wall_s":7561.7,"delta_vs_bare":null,"at":"12-21 09:06"},{"model":"AgentX-V4full-1120e-b13044-Q5_K_M.gguf","hw":"Local GPU","arm":"bare","pass":30,"n":38,"pct":78.9,"tiers":"A:15/15 B:14/18 C:1/5","tier_c":"1/5","sph":10.0,"eff":2.47,"ctok":121338,"trunc":7,"tool_calls":0,"wall_s":10769.6,"delta_vs_bare":null,"at":"12-23 05:07"},{"model":"qwen3.6:35b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":29,"n":38,"pct":76.3,"tiers":"A:14/15 B:13/18 C:2/5","tier_c":"2/5","sph":46.0,"eff":1.72,"ctok":168645,"trunc":7,"tool_calls":0,"wall_s":2269.0,"delta_vs_bare":null,"at":"12-23 11:52"},{"model":"unlabeled-gguf-blob","hw":"Local GPU","arm":"pack","pass":29,"n":38,"pct":76.3,"tiers":"A:15/15 B:14/18 C:0/5","tier_c":"0/5","sph":38.1,"eff":2.77,"ctok":104762,"trunc":9,"tool_calls":0,"wall_s":9551.9,"delta_vs_bare":null,"at":"12-18 20:32"},{"model":"Nemotron-Labs-Cascade-3-30B-A3B-Q8_0.gguf","hw":"Local GPU","arm":"bare","pass":29,"n":38,"pct":76.3,"tiers":"A:14/15 B:15/18 C:0/5","tier_c":"0/5","sph":22.2,"eff":1.1,"ctok":263042,"trunc":9,"tool_calls":0,"wall_s":4701.6,"delta_vs_bare":null,"at":"12-23 08:38"},{"model":"qwen3.6-nothink:latest","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":29,"n":38,"pct":76.3,"tiers":"A:14/15 B:13/18 C:2/5","tier_c":"2/5","sph":17.0,"eff":1.72,"ctok":168645,"trunc":7,"tool_calls":0,"wall_s":6149.9,"delta_vs_bare":null,"at":"12-20 07:46"},{"model":"qwen3-ctx16k-1218","hw":"Local GPU","arm":"pack","pass":27,"n":38,"pct":71.1,"tiers":"A:14/15 B:12/18 C:1/5","tier_c":"1/5","sph":16.1,"eff":1.96,"ctok":137627,"trunc":10,"tool_calls":0,"wall_s":22634.4,"delta_vs_bare":null,"at":"12-18 22:43"},{"model":"qwen3:14b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":26,"n":38,"pct":68.4,"tiers":"A:15/15 B:10/18 C:1/5","tier_c":"1/5","sph":6.7,"eff":1.32,"ctok":197240,"trunc":11,"tool_calls":0,"wall_s":13941.7,"delta_vs_bare":null,"at":"12-20 08:46"},{"model":"Nemotron-Labs-Cascade-3-30B-A3B-BF16.gguf","hw":"Local GPU","arm":"bare","pass":25,"n":38,"pct":65.8,"tiers":"A:14/15 B:11/18 C:0/5","tier_c":"0/5","sph":6.6,"eff":0.91,"ctok":274972,"trunc":12,"tool_calls":0,"wall_s":13561.5,"delta_vs_bare":null,"at":"12-23 18:15"},{"model":"granite-switch-4.1-8b-Q8_0","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":24,"n":38,"pct":63.2,"tiers":"A:14/15 B:10/18 C:0/5","tier_c":"0/5","sph":161.8,"eff":12.1,"ctok":19837,"trunc":0,"tool_calls":0,"wall_s":1034.5,"delta_vs_bare":null,"at":"12-20 11:33"},{"model":"Qwen3.5-4B","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":24,"n":38,"pct":63.2,"tiers":"A:12/15 B:12/18 C:0/5","tier_c":"0/5","sph":34.8,"eff":1.08,"ctok":221318,"trunc":13,"tool_calls":0,"wall_s":9262.0,"delta_vs_bare":null,"at":"12-20 13:28"},{"model":"granite-switch-4.1-8b-Q8_0.gguf","hw":"RTX 5090 32GB","arm":"bare","pass":23,"n":38,"pct":60.5,"tiers":"A:14/15 B:9/18 C:0/5","tier_c":"0/5","sph":259.3,"eff":11.85,"ctok":19407,"trunc":0,"tool_calls":0,"wall_s":319.2,"delta_vs_bare":null,"at":"12-26 08:58"},{"model":"nemotron-3.5-lightning:latest","hw":"RTX 5090 32GB","arm":"bare","pass":23,"n":38,"pct":60.5,"tiers":"A:14/15 B:9/18 C:0/5","tier_c":"0/5","sph":167.8,"eff":1.24,"ctok":184872,"trunc":15,"tool_calls":0,"wall_s":493.3,"delta_vs_bare":null,"at":"12-20 03:59"},{"model":"nemotron-cascade-3","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":23,"n":38,"pct":60.5,"tiers":"A:14/15 B:9/18 C:0/5","tier_c":"0/5","sph":30.8,"eff":1.34,"ctok":172082,"trunc":15,"tool_calls":0,"wall_s":10380.7,"delta_vs_bare":null,"at":"12-20 17:12"},{"model":"nemotron-3.5-lightning:latest","hw":"Local GPU","arm":"bare","pass":22,"n":38,"pct":57.9,"tiers":"A:13/15 B:9/18 C:0/5","tier_c":"0/5","sph":37.5,"eff":1.16,"ctok":189006,"trunc":16,"tool_calls":0,"wall_s":2114.4,"delta_vs_bare":null,"at":"12-22 11:07"},{"model":"nemotron-3.5-lightning-ctx16k-1218","hw":"Local GPU","arm":"pack","pass":21,"n":38,"pct":55.3,"tiers":"A:14/15 B:7/18 C:0/5","tier_c":"0/5","sph":55.5,"eff":1.49,"ctok":141283,"trunc":16,"tool_calls":0,"wall_s":5103.2,"delta_vs_bare":null,"at":"12-18 19:35"},{"model":"qwen2.5-ctx16k-1218","hw":"Local GPU","arm":"pack","pass":21,"n":38,"pct":55.3,"tiers":"A:12/15 B:8/18 C:1/5","tier_c":"1/5","sph":52.2,"eff":13.65,"ctok":15387,"trunc":0,"tool_calls":0,"wall_s":5181.4,"delta_vs_bare":null,"at":"12-18 20:31"},{"model":"cascade3:q4km","hw":"Local GPU","arm":"bare","pass":21,"n":38,"pct":55.3,"tiers":"A:13/15 B:7/18 C:1/5","tier_c":"1/5","sph":29.4,"eff":1.16,"ctok":180451,"trunc":16,"tool_calls":0,"wall_s":2567.5,"delta_vs_bare":null,"at":"12-22 17:48"},{"model":"qwen2.5:32b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"tool","pass":19,"n":38,"pct":50.0,"tiers":"A:13/15 B:3/18 C:3/5","tier_c":"3/5","sph":125.7,"eff":34.72,"ctok":5473,"trunc":0,"tool_calls":52,"wall_s":544.0,"delta_vs_bare":7.9,"at":"12-21 09:44"},{"model":"gemma4:12b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"tool","pass":19,"n":38,"pct":50.0,"tiers":"A:9/15 B:5/18 C:5/5","tier_c":"5/5","sph":5.9,"eff":0.66,"ctok":286130,"trunc":18,"tool_calls":25,"wall_s":11592.3,"delta_vs_bare":null,"at":"12-21 13:49"},{"model":"granite-switch-4.1-8b-Q8_0.gguf","hw":"RTX 5090 32GB","arm":"tool","pass":16,"n":38,"pct":42.1,"tiers":"A:12/15 B:2/18 C:2/5","tier_c":"2/5","sph":225.8,"eff":10.59,"ctok":15110,"trunc":0,"tool_calls":48,"wall_s":255.0,"delta_vs_bare":-18.4,"at":"12-26 09:06"},{"model":"qwen2.5:32b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":16,"n":38,"pct":42.1,"tiers":"A:10/15 B:6/18 C:0/5","tier_c":"0/5","sph":45.6,"eff":12.14,"ctok":13180,"trunc":0,"tool_calls":0,"wall_s":1263.4,"delta_vs_bare":null,"at":"12-21 02:08"},{"model":"unlabeled-gguf-blob","hw":"Local GPU","arm":"pack","pass":10,"n":38,"pct":26.3,"tiers":"A:7/15 B:2/18 C:1/5","tier_c":"1/5","sph":26.2,"eff":0.71,"ctok":140058,"trunc":14,"tool_calls":0,"wall_s":5331.7,"delta_vs_bare":null,"at":"12-18 20:09"},{"model":"qwen3:8b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":9,"n":38,"pct":23.7,"tiers":"A:6/15 B:2/18 C:1/5","tier_c":"1/5","sph":5.7,"eff":0.42,"ctok":212860,"trunc":17,"tool_calls":0,"wall_s":5689.0,"delta_vs_bare":null,"at":"12-20 17:34"},{"model":"unlabeled-gguf-blob","hw":"Local GPU","arm":"pack","pass":5,"n":38,"pct":13.2,"tiers":"A:5/15 B:0/18 C:0/5","tier_c":"0/5","sph":35.7,"eff":4.12,"ctok":12140,"trunc":1,"tool_calls":0,"wall_s":909.3,"delta_vs_bare":null,"at":"12-18 20:44"},{"model":"AgentX-V4full-1120e-b13044-Q5_K_M.gguf","hw":"Local GPU","arm":"bare","pass":5,"n":38,"pct":13.2,"tiers":"A:5/5 B:0/0 C:0/0","tier_c":"0/0","sph":30.2,"eff":8.92,"ctok":5603,"trunc":0,"tool_calls":0,"wall_s":492.9,"delta_vs_bare":null,"at":"12-23 01:05"},{"model":"agentx:7b-plus","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":3,"n":38,"pct":7.9,"tiers":"A:1/15 B:2/18 C:0/5","tier_c":"0/5","sph":8.2,"eff":1.5,"ctok":20030,"trunc":2,"tool_calls":0,"wall_s":1323.9,"delta_vs_bare":null,"at":"12-20 14:17"},{"model":"unlabeled-gguf-blob","hw":"Local GPU","arm":"pack","pass":0,"n":38,"pct":0.0,"tiers":"A:0/15 B:0/18 C:0/5","tier_c":"0/5","sph":0.0,"eff":0.0,"ctok":228000,"trunc":38,"tool_calls":0,"wall_s":11454.5,"delta_vs_bare":null,"at":"12-18 22:16"}],"limit":[{"model":"NemoChonk-Nano-95B","hw":"Apple M5 Ultra 256GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":1141.5,"eff":20.77,"ctok":9628,"trunc":0,"tool_calls":0,"wall_s":63.1,"delta_vs_bare":null,"at":"12-20 11:36"},{"model":"nemochonk-nano","hw":"Apple M5 Ultra 256GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":1131.2,"eff":20.77,"ctok":9628,"trunc":0,"tool_calls":0,"wall_s":63.6,"delta_vs_bare":null,"at":"12-20 19:22"},{"model":"qwen4:35b-a3b-q4_K_M","hw":"RTX 5090 32GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":1005.4,"eff":18.91,"ctok":10578,"trunc":0,"tool_calls":0,"wall_s":71.6,"delta_vs_bare":null,"at":"12-20 02:09"},{"model":"inkling-2-mini","hw":"RTX 5090 32GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":903.6,"eff":8.44,"ctok":23709,"trunc":0,"tool_calls":0,"wall_s":79.7,"delta_vs_bare":null,"at":"12-26 07:59"},{"model":"granite-switch-4.1-8b-Q8_0.gguf","hw":"RTX 5090 32GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":748.5,"eff":34.28,"ctok":5835,"trunc":0,"tool_calls":0,"wall_s":96.2,"delta_vs_bare":null,"at":"12-26 08:36"},{"model":"DeepSeek-V4.1-Flash-1017","hw":"Local GPU","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":718.9,"eff":15.53,"ctok":12878,"trunc":0,"tool_calls":0,"wall_s":100.2,"delta_vs_bare":null,"at":"12-20 08:23"},{"model":"nemotron-3.5-lightning:latest","hw":"RTX 5090 32GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":598.0,"eff":4.81,"ctok":41593,"trunc":0,"tool_calls":0,"wall_s":120.4,"delta_vs_bare":null,"at":"12-20 03:39"},{"model":"granite-switch-4.1-8b-Q8_0","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":429.8,"eff":33.4,"ctok":5988,"trunc":0,"tool_calls":0,"wall_s":167.5,"delta_vs_bare":null,"at":"12-20 11:09"},{"model":"Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf+dflash2-xhigh","hw":"RTX 5090 32GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":382.2,"eff":7.34,"ctok":27235,"trunc":0,"tool_calls":0,"wall_s":188.4,"delta_vs_bare":null,"at":"12-26 07:06"},{"model":"qwen3.8:27b","hw":"Local GPU","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":375.6,"eff":8.92,"ctok":22413,"trunc":0,"tool_calls":0,"wall_s":191.7,"delta_vs_bare":null,"at":"12-20 00:19"},{"model":"agentx-v3:27b-int4-1111","hw":"Apple M5 Ultra 256GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":365.4,"eff":9.96,"ctok":20080,"trunc":0,"tool_calls":0,"wall_s":197.0,"delta_vs_bare":null,"at":"12-26 07:06"},{"model":"qwen4:35b-a3b-q4_K_M","hw":"Local GPU","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":363.2,"eff":17.61,"ctok":11355,"trunc":0,"tool_calls":0,"wall_s":198.2,"delta_vs_bare":null,"at":"12-22 13:24"},{"model":"agentx-v4:q4km-b13044-1207-mtp","hw":"Local GPU","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":315.4,"eff":8.66,"ctok":23105,"trunc":0,"tool_calls":0,"wall_s":228.3,"delta_vs_bare":null,"at":"12-20 00:25"},{"model":"agentx-v3:27b-int4-1111","hw":"Apple M5 Max 128GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":281.2,"eff":10.83,"ctok":18462,"trunc":0,"tool_calls":0,"wall_s":256.0,"delta_vs_bare":null,"at":"12-26 07:07"},{"model":"agentx-v4:q4km-b13044-1207-ctx48k","hw":"RTX 5090 32GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":252.7,"eff":12.62,"ctok":15849,"trunc":0,"tool_calls":0,"wall_s":285.0,"delta_vs_bare":null,"at":"12-26 10:17"},{"model":"arete:27b-int4-1108","hw":"Apple M5 Ultra 256GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":204.6,"eff":12.87,"ctok":15537,"trunc":0,"tool_calls":0,"wall_s":351.9,"delta_vs_bare":null,"at":"12-26 08:09"},{"model":"nemotron-3.5-lightning:latest","hw":"Local GPU","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":178.6,"eff":5.74,"ctok":34835,"trunc":0,"tool_calls":0,"wall_s":403.1,"delta_vs_bare":null,"at":"12-22 09:49"},{"model":"qwen4:35b-a3b-q4_K_M","hw":"Local GPU","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":163.7,"eff":19.28,"ctok":10371,"trunc":0,"tool_calls":0,"wall_s":440.0,"delta_vs_bare":null,"at":"12-22 07:57"},{"model":"agentx-v4:q4km-b13044-1207","hw":"Local GPU","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":128.1,"eff":7.74,"ctok":25836,"trunc":0,"tool_calls":0,"wall_s":562.0,"delta_vs_bare":null,"at":"12-20 02:31"},{"model":"qwen3.8:27b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":125.6,"eff":8.66,"ctok":23107,"trunc":0,"tool_calls":0,"wall_s":573.4,"delta_vs_bare":null,"at":"12-21 04:00"},{"model":"qwen3.8:27b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":124.7,"eff":8.66,"ctok":23107,"trunc":0,"tool_calls":0,"wall_s":577.4,"delta_vs_bare":null,"at":"12-21 00:30"},{"model":"arete:27b-int4-1108","hw":"Apple M5 Max 128GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":115.5,"eff":12.52,"ctok":15974,"trunc":0,"tool_calls":0,"wall_s":623.5,"delta_vs_bare":null,"at":"12-26 08:37"},{"model":"Inkling-2-Mini-Q8_0-b12649","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":113.4,"eff":8.29,"ctok":24111,"trunc":0,"tool_calls":0,"wall_s":634.9,"delta_vs_bare":null,"at":"12-20 17:13"},{"model":"agentx-v4:q4km-b13044-1207-ctx48k","hw":"RTX 3090 FE 24GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":95.5,"eff":6.64,"ctok":30127,"trunc":0,"tool_calls":0,"wall_s":753.5,"delta_vs_bare":null,"at":"12-26 11:18"},{"model":"cascade3:q4km","hw":"Local GPU","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":90.8,"eff":3.33,"ctok":59996,"trunc":0,"tool_calls":0,"wall_s":793.1,"delta_vs_bare":null,"at":"12-22 00:12"},{"model":"Muse-Glimmer-1.5-30B-INT4-Q4_K","hw":"Local GPU","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":69.7,"eff":7.21,"ctok":27740,"trunc":0,"tool_calls":0,"wall_s":1033.7,"delta_vs_bare":null,"at":"12-21 22:28"},{"model":"qwen3.6-nothink:latest","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":32.1,"eff":3.39,"ctok":59018,"trunc":0,"tool_calls":0,"wall_s":2244.2,"delta_vs_bare":null,"at":"12-20 03:54"},{"model":"AgentX-V4full-1120e-b13044-Q5_K_M.gguf","hw":"Local GPU","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":31.1,"eff":7.61,"ctok":26281,"trunc":0,"tool_calls":0,"wall_s":2317.5,"delta_vs_bare":null,"at":"12-22 04:29"},{"model":"agentx-v4:q4km-b13044-1207-ctx48k","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":27.8,"eff":6.26,"ctok":31948,"trunc":0,"tool_calls":0,"wall_s":2593.9,"delta_vs_bare":null,"at":"12-26 11:06"},{"model":"Ergo-6c3135eb-b13044-Q3_K_S-requant-1212","hw":"Local GPU","arm":"bare","pass":20,"n":20,"pct":100.0,"tiers":"A:8/8 B:6/6 F:6/6","tier_c":"F:6/6","sph":13.1,"eff":5.55,"ctok":36014,"trunc":0,"tool_calls":0,"wall_s":5516.5,"delta_vs_bare":null,"at":"12-22 04:46"},{"model":"Inkling-2-Small","hw":"Local GPU","arm":"bare","pass":19,"n":20,"pct":95.0,"tiers":"A:8/8 B:5/6 F:6/6","tier_c":"F:6/6","sph":280.1,"eff":11.01,"ctok":17264,"trunc":0,"tool_calls":0,"wall_s":244.2,"delta_vs_bare":null,"at":"12-20 11:05"},{"model":"nemotron-cascade-3","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":19,"n":20,"pct":95.0,"tiers":"A:8/8 B:6/6 F:5/6","tier_c":"F:5/6","sph":98.0,"eff":5.27,"ctok":36067,"trunc":1,"tool_calls":0,"wall_s":698.0,"delta_vs_bare":null,"at":"12-20 15:23"},{"model":"Nemotron-Labs-Cascade-3-30B-A3B-Q8_0.gguf","hw":"Local GPU","arm":"bare","pass":19,"n":20,"pct":95.0,"tiers":"A:8/8 B:6/6 F:5/6","tier_c":"F:5/6","sph":65.6,"eff":3.25,"ctok":58406,"trunc":1,"tool_calls":0,"wall_s":1042.5,"delta_vs_bare":null,"at":"12-23 05:26"},{"model":"glm-5.3-flash:ud-q3-ctx48k","hw":"Apple M5 Ultra 256GB","arm":"bare","pass":19,"n":20,"pct":95.0,"tiers":"A:8/8 B:5/6 F:6/6","tier_c":"F:6/6","sph":57.1,"eff":4.32,"ctok":43952,"trunc":1,"tool_calls":0,"wall_s":1197.3,"delta_vs_bare":null,"at":"12-26 11:41"},{"model":"cascade3:q4km","hw":"Local GPU","arm":"bare","pass":18,"n":20,"pct":90.0,"tiers":"A:8/8 B:5/6 F:5/6","tier_c":"F:5/6","sph":95.8,"eff":3.75,"ctok":47946,"trunc":2,"tool_calls":0,"wall_s":676.6,"delta_vs_bare":null,"at":"12-22 16:03"},{"model":"Nemotron-Labs-Cascade-3-30B-A3B-Q4_K_M.gguf","hw":"Local GPU","arm":"bare","pass":18,"n":20,"pct":90.0,"tiers":"A:8/8 B:5/6 F:5/6","tier_c":"F:5/6","sph":71.4,"eff":2.79,"ctok":64500,"trunc":2,"tool_calls":0,"wall_s":907.8,"delta_vs_bare":null,"at":"12-24 20:44"},{"model":"cascade3-bf16-14k-1220","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":18,"n":20,"pct":90.0,"tiers":"A:8/8 B:5/6 F:5/6","tier_c":"F:5/6","sph":37.3,"eff":3.7,"ctok":48587,"trunc":2,"tool_calls":0,"wall_s":1738.5,"delta_vs_bare":null,"at":"12-20 23:04"},{"model":"qwen2.5:32b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":17,"n":20,"pct":85.0,"tiers":"A:7/8 B:4/6 F:6/6","tier_c":"F:6/6","sph":131.5,"eff":34.93,"ctok":4867,"trunc":0,"tool_calls":0,"wall_s":465.3,"delta_vs_bare":null,"at":"12-21 01:13"},{"model":"Nemotron-Labs-Cascade-3-30B-A3B-BF16.gguf","hw":"Local GPU","arm":"bare","pass":17,"n":20,"pct":85.0,"tiers":"A:7/8 B:5/6 F:5/6","tier_c":"F:5/6","sph":19.5,"eff":2.69,"ctok":63192,"trunc":3,"tool_calls":0,"wall_s":3134.6,"delta_vs_bare":null,"at":"12-23 09:32"},{"model":"qwen3:14b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":16,"n":20,"pct":80.0,"tiers":"A:6/8 B:4/6 F:6/6","tier_c":"F:6/6","sph":17.8,"eff":2.23,"ctok":71830,"trunc":4,"tool_calls":0,"wall_s":3242.3,"delta_vs_bare":null,"at":"12-20 01:12"},{"model":"qwen3.6:35b","hw":"RTX 5090 32GB","arm":"bare","pass":15,"n":20,"pct":75.0,"tiers":"A:7/8 B:2/6 F:6/6","tier_c":"F:6/6","sph":121.6,"eff":1.47,"ctok":102061,"trunc":5,"tool_calls":0,"wall_s":444.1,"delta_vs_bare":null,"at":"12-20 05:15"},{"model":"qwen3.6:35b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":15,"n":20,"pct":75.0,"tiers":"A:8/8 B:1/6 F:6/6","tier_c":"F:6/6","sph":37.2,"eff":1.52,"ctok":98894,"trunc":5,"tool_calls":0,"wall_s":1451.3,"delta_vs_bare":null,"at":"12-20 07:27"},{"model":"qwen3:8b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":14,"n":20,"pct":70.0,"tiers":"A:7/8 B:1/6 F:6/6","tier_c":"F:6/6","sph":25.1,"eff":1.83,"ctok":76343,"trunc":6,"tool_calls":0,"wall_s":2012.0,"delta_vs_bare":null,"at":"12-20 13:43"},{"model":"agentx:7b-plus","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":9,"n":20,"pct":45.0,"tiers":"A:5/8 B:1/6 F:3/6","tier_c":"F:3/6","sph":18.4,"eff":3.37,"ctok":26729,"trunc":2,"tool_calls":0,"wall_s":1763.2,"delta_vs_bare":null,"at":"12-20 13:40"},{"model":"Qwen3.5-4B","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":6,"n":20,"pct":30.0,"tiers":"A:2/8 B:2/6 F:2/6","tier_c":"F:2/6","sph":13.1,"eff":0.43,"ctok":140991,"trunc":15,"tool_calls":0,"wall_s":1648.2,"delta_vs_bare":null,"at":"12-20 11:54"},{"model":"gemma4:12b","hw":"NVIDIA DGX Spark GB10 128GB","arm":"bare","pass":6,"n":20,"pct":30.0,"tiers":"A:2/8 B:0/6 F:4/6","tier_c":"F:4/6","sph":4.5,"eff":0.5,"ctok":119187,"trunc":14,"tool_calls":0,"wall_s":4829.0,"delta_vs_bare":null,"at":"12-23 12:38"},{"model":"gemma4:12b","hw":"RTX 5090 32GB","arm":"bare","pass":5,"n":20,"pct":25.0,"tiers":"A:1/8 B:0/6 F:4/6","tier_c":"F:4/6","sph":18.1,"eff":0.39,"ctok":127882,"trunc":15,"tool_calls":0,"wall_s":994.9,"delta_vs_bare":null,"at":"12-20 07:25"}],"decision":[{"kind":"routing","model":"NVIDIA-Nemotron-3.5-Decision-8B-BF16","hw":"NVIDIA DGX Spark GB10 128GB","n":1973,"answered":1973,"accuracy_pct":99.09,"min_recall_pct":95.5,"abstain_pct":0.0,"dph":25431,"invented":0,"lift_pct":86.3,"verdict":"PASS","secs_total":279.3,"at":"12-21 08:56"},{"kind":"routing","model":"NVIDIA-Nemotron-3.5-Decision-8B-BF16","hw":"Local GPU","n":1973,"answered":1973,"accuracy_pct":99.04,"min_recall_pct":94.8,"abstain_pct":0.0,"dph":27043,"invented":0,"lift_pct":86.3,"verdict":"PASS","secs_total":262.7,"at":"12-21 16:53"},{"kind":"routing","model":"inkling-2-mini","hw":"RTX 5090 32GB","n":1973,"answered":1972,"accuracy_pct":98.94,"min_recall_pct":94.2,"abstain_pct":0.05,"dph":8061,"invented":0,"lift_pct":86.2,"verdict":"PASS","secs_total":880.7,"at":"12-26 22:15"},{"kind":"routing","model":"inkling-2-mini","hw":"RTX 5090 32GB","n":1973,"answered":1958,"accuracy_pct":98.93,"min_recall_pct":93.5,"abstain_pct":0.76,"dph":3156,"invented":0,"lift_pct":86.2,"verdict":"PASS","secs_total":2233.6,"at":"12-26 22:54"},{"kind":"routing","model":"granite-switch-4.1:q8-chat","hw":"NVIDIA DGX Spark GB10 128GB","n":1973,"answered":1973,"accuracy_pct":98.83,"min_recall_pct":94.2,"abstain_pct":0.0,"dph":17802,"invented":0,"lift_pct":86.1,"verdict":"PASS","secs_total":399.0,"at":"12-21 00:09"},{"kind":"routing","model":"qwen3.8:27b","hw":"NVIDIA DGX Spark GB10 128GB","n":1973,"answered":1973,"accuracy_pct":98.28,"min_recall_pct":92.5,"abstain_pct":0.0,"dph":5619,"invented":0,"lift_pct":85.5,"verdict":"PASS","secs_total":1264.2,"at":"12-21 11:26"},{"kind":"routing","model":"qwen3.8:27b","hw":"RTX 5090 32GB","n":1973,"answered":1973,"accuracy_pct":98.23,"min_recall_pct":92.5,"abstain_pct":0.0,"dph":1939,"invented":0,"lift_pct":85.5,"verdict":"PASS","secs_total":3663.1,"at":"12-26 16:43"},{"kind":"routing","model":"qwen3.6:35b","hw":"NVIDIA DGX Spark GB10 128GB","n":1973,"answered":1973,"accuracy_pct":97.92,"min_recall_pct":92.9,"abstain_pct":0.0,"dph":13652,"invented":0,"lift_pct":85.2,"verdict":"PASS","secs_total":520.3,"at":"12-21 08:29"},{"kind":"routing","model":"agentx-v4:q4km-b13044-1207","hw":"NVIDIA DGX Spark GB10 128GB","n":1973,"answered":1973,"accuracy_pct":97.92,"min_recall_pct":93.7,"abstain_pct":0.0,"dph":4791,"invented":0,"lift_pct":85.2,"verdict":"PASS","secs_total":1482.6,"at":"12-26 10:22"},{"kind":"routing","model":"agentx-v4:q4km-b13044-1207-mtp","hw":"Local GPU","n":1973,"answered":1973,"accuracy_pct":97.87,"min_recall_pct":93.1,"abstain_pct":0.0,"dph":8242,"invented":0,"lift_pct":85.1,"verdict":"PASS","secs_total":861.8,"at":"12-21 01:24"},{"kind":"routing","model":"qwen4:35b-a3b-q4_K_M","hw":"Apple M5 Ultra 256GB","n":1973,"answered":1965,"accuracy_pct":97.86,"min_recall_pct":90.3,"abstain_pct":0.41,"dph":9742,"invented":0,"lift_pct":85.1,"verdict":"PASS","secs_total":726.1,"at":"12-21 00:34"},{"kind":"routing","model":"qwen4:35b-a3b-q4_K_M","hw":"RTX 5090 32GB","n":1973,"answered":1972,"accuracy_pct":97.82,"min_recall_pct":93.5,"abstain_pct":0.05,"dph":2592,"invented":0,"lift_pct":85.0,"verdict":"PASS","secs_total":2738.7,"at":"12-26 15:36"},{"kind":"routing","model":"agentx-v4:q4km-b13044-1207","hw":"RTX 3090 FE 24GB","n":1973,"answered":1973,"accuracy_pct":97.77,"min_recall_pct":93.1,"abstain_pct":0.0,"dph":6718,"invented":0,"lift_pct":85.0,"verdict":"PASS","secs_total":1057.3,"at":"12-26 10:42"},{"kind":"routing","model":"qwen3:14b","hw":"NVIDIA DGX Spark GB10 128GB","n":1973,"answered":1973,"accuracy_pct":97.62,"min_recall_pct":92.5,"abstain_pct":0.15,"dph":11180,"invented":3,"lift_pct":84.9,"verdict":"PASS","secs_total":635.3,"at":"12-21 14:00"},{"kind":"routing","model":"arete:27b-int4-1108","hw":"Apple M5 Max 128GB","n":1973,"answered":1973,"accuracy_pct":97.16,"min_recall_pct":91.2,"abstain_pct":0.0,"dph":7729,"invented":0,"lift_pct":84.4,"verdict":"PASS","secs_total":918.9,"at":"12-26 12:45"},{"kind":"routing","model":"qwen2.5:7b","hw":"Local GPU","n":1973,"answered":1973,"accuracy_pct":96.81,"min_recall_pct":91.5,"abstain_pct":0.05,"dph":46880,"invented":1,"lift_pct":84.0,"verdict":"PASS","secs_total":151.5,"at":"12-21 04:18"},{"kind":"routing","model":"qwen3:8b","hw":"RTX 3090 FE 24GB","n":1973,"answered":1972,"accuracy_pct":94.37,"min_recall_pct":80.0,"abstain_pct":0.25,"dph":40391,"invented":4,"lift_pct":81.6,"verdict":"PASS","secs_total":175.8,"at":"12-21 02:43"},{"kind":"routing","model":"glm-5.3-flash:ud-q3","hw":"Apple M5 Ultra 256GB","n":1973,"answered":1528,"accuracy_pct":99.61,"min_recall_pct":45.6,"abstain_pct":22.55,"dph":2059,"invented":0,"lift_pct":86.8,"verdict":"FAIL","secs_total":2671.5,"at":"12-26 16:33"},{"kind":"routing","model":"nemotron3-nano4b:q4km","hw":"Local GPU","n":1973,"answered":1969,"accuracy_pct":81.82,"min_recall_pct":45.6,"abstain_pct":0.71,"dph":31279,"invented":10,"lift_pct":69.0,"verdict":"FAIL","secs_total":226.6,"at":"12-21 04:14"},{"kind":"routing","model":"agentx-v3:27b-int4-1111","hw":"Apple M5 Max 128GB","n":1973,"answered":165,"accuracy_pct":63.64,"min_recall_pct":0.0,"abstain_pct":93.11,"dph":162,"invented":29,"lift_pct":50.9,"verdict":"FAIL","secs_total":3673.3,"at":"12-26 13:47"},{"kind":"rulings","model":"NVIDIA-Nemotron-3.5-Decision-8B-BF16","hw":"NVIDIA DGX Spark GB10 128GB","n":87,"answered":87,"accuracy_pct":27.59,"min_recall_pct":0.0,"abstain_pct":4.6,"dph":8293,"invented":4,"lift_pct":-19.5,"verdict":"FAIL","secs_total":37.8,"at":"12-21 03:23"},{"kind":"rulings","model":"granite-switch-4.1:q8-chat","hw":"Apple M5 Ultra 256GB","n":87,"answered":87,"accuracy_pct":12.64,"min_recall_pct":0.0,"abstain_pct":5.75,"dph":21720,"invented":5,"lift_pct":-34.5,"verdict":"FAIL","secs_total":14.4,"at":"12-21 03:27"}]};
+
+const NOTES = {
+  overview: "Best recorded pass rate per model across each suite. Click any column header to sort.",
+  rocket: "Rocket Math (51 problems across Tiers A, B, C). Arms: bare (no tools), pack (reference sheet), tool (calculator/Python tool).",
+  submarine: "Submarine Math (38 problems across Tiers A, B, C). Measures engineering hydrodynamics & pressure calculations.",
+  limit: "Limit Math (20 hard edge-case problems across Tiers A, B, F). Tests boundary reasoning and failure-mode awareness.",
+  decision: "Decision / Sorting Yardsticks (routing 1,973-item set and rulings 87-item set). Tracks accuracy, minimum class recall, abstain rate, invented labels, and decisions/hour (DPH)."
+};
+
+const SCHEMAS = {
+  overview: [
+    {k:"model", l:"Model"},
+    {k:"suites_covered", l:"Suites", num:true},
+    {k:"avg_pct", l:"Avg Best %", num:true, fmt:"pct"},
+    {k:"rocket", l:"Rocket Best %", num:true, fmt:"pct"},
+    {k:"submarine", l:"Submarine Best %", num:true, fmt:"pct"},
+    {k:"limit", l:"Limit Best %", num:true, fmt:"pct"},
+    {k:"decision_routing", l:"Decision Routing %", num:true, fmt:"pct"},
+    {k:"decision_verdict", l:"Routing Verdict", fmt:"verdict"},
+    {k:"runs", l:"Runs", num:true}
+  ],
+  rocket: [
+    {k:"model", l:"Model"},
+    {k:"arm", l:"Arm", fmt:"arm"},
+    {k:"pct", l:"Pass %", num:true, fmt:"pct"},
+    {k:"pass", l:"Pass", num:true},
+    {k:"n", l:"Total", num:true},
+    {k:"tiers", l:"Tiers", mono:true},
+    {k:"sph", l:"Solves/hr", num:true},
+    {k:"eff", l:"Eff", num:true},
+    {k:"trunc", l:"Trunc", num:true},
+    {k:"wall_s", l:"Wall (s)", num:true},
+    {k:"hw", l:"Hardware"},
+    {k:"at", l:"Date", mono:true}
+  ],
+  submarine: [
+    {k:"model", l:"Model"},
+    {k:"arm", l:"Arm", fmt:"arm"},
+    {k:"pct", l:"Pass %", num:true, fmt:"pct"},
+    {k:"pass", l:"Pass", num:true},
+    {k:"n", l:"Total", num:true},
+    {k:"tiers", l:"Tiers", mono:true},
+    {k:"sph", l:"Solves/hr", num:true},
+    {k:"eff", l:"Eff", num:true},
+    {k:"trunc", l:"Trunc", num:true},
+    {k:"wall_s", l:"Wall (s)", num:true},
+    {k:"hw", l:"Hardware"},
+    {k:"at", l:"Date", mono:true}
+  ],
+  limit: [
+    {k:"model", l:"Model"},
+    {k:"arm", l:"Arm", fmt:"arm"},
+    {k:"pct", l:"Pass %", num:true, fmt:"pct"},
+    {k:"pass", l:"Pass", num:true},
+    {k:"n", l:"Total", num:true},
+    {k:"tiers", l:"Tiers", mono:true},
+    {k:"sph", l:"Solves/hr", num:true},
+    {k:"eff", l:"Eff", num:true},
+    {k:"trunc", l:"Trunc", num:true},
+    {k:"wall_s", l:"Wall (s)", num:true},
+    {k:"hw", l:"Hardware"},
+    {k:"at", l:"Date", mono:true}
+  ],
+  decision: [
+    {k:"model", l:"Model"},
+    {k:"kind", l:"Kind", fmt:"arm"},
+    {k:"verdict", l:"Verdict", fmt:"verdict"},
+    {k:"accuracy_pct", l:"Accuracy %", num:true, fmt:"pct"},
+    {k:"min_recall_pct", l:"Min Recall %", num:true},
+    {k:"abstain_pct", l:"Abstain %", num:true},
+    {k:"invented", l:"Invented", num:true},
+    {k:"dph", l:"DPH", num:true},
+    {k:"answered", l:"Answered", num:true},
+    {k:"n", l:"N", num:true},
+    {k:"hw", l:"Hardware"},
+    {k:"at", l:"Date", mono:true}
+  ]
+};
+
+let activeTab = "overview";
+let sortKey = null;
+let sortAsc = false;
+
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function fmtCell(val, col) {
+  if (val === null || val === undefined || val === "") return '<span style="color:#64748b">—</span>';
+  if (col.fmt === "pct") {
+    const n = Number(val);
+    const cls = n >= 90 ? "p-good" : (n >= 65 ? "p-warn" : "p-bad");
+    return `<span class="pill ${cls}">${n.toFixed(1)}%</span>`;
+  }
+  if (col.fmt === "verdict") {
+    const v = String(val).toUpperCase();
+    const cls = v === "PASS" ? "p-good" : (v === "FAIL" ? "p-bad" : "p-warn");
+    return `<span class="pill ${cls}">${esc(v)}</span>`;
+  }
+  if (col.fmt === "arm") {
+    return `<span class="pill p-arm">${esc(val)}</span>`;
+  }
+  return esc(val);
+}
+
+function render() {
+  const cols = SCHEMAS[activeTab];
+  const q = document.getElementById("search").value.trim().toLowerCase();
+  let rows = DATA[activeTab].slice();
+
+  if (q) {
+    rows = rows.filter(r => Object.values(r).some(v => String(v == null ? "" : v).toLowerCase().includes(q)));
+  }
+  if (sortKey) {
+    rows.sort((a, b) => {
+      const va = a[sortKey], vb = b[sortKey];
+      if (va == null && vb == null) return 0;
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      if (typeof va === "number" && typeof vb === "number") return sortAsc ? va - vb : vb - va;
+      return sortAsc ? String(va).localeCompare(String(vb)) : String(vb).localeCompare(String(va));
+    });
+  }
+
+  const thead = document.getElementById("thead");
+  thead.innerHTML = "<tr>" + cols.map(c => {
+    const arrow = sortKey === c.k ? (sortAsc ? " ▲" : " ▼") : "";
+    const cls = c.num ? "num" : "";
+    return `<th class="${cls}" data-k="${c.k}">${esc(c.l)}${arrow}</th>`;
+  }).join("") + "</tr>";
+
+  thead.querySelectorAll("th").forEach(th => {
+    th.onclick = () => {
+      const k = th.dataset.k;
+      if (sortKey === k) sortAsc = !sortAsc;
+      else { sortKey = k; sortAsc = false; }
+      render();
+    };
+  });
+
+  const tbody = document.getElementById("tbody");
+  tbody.innerHTML = rows.map(r => "<tr>" + cols.map(c => {
+    const cls = c.num ? "num" : (c.mono ? "mono" : "");
+    return `<td class="${cls}">${fmtCell(r[c.k], c)}</td>`;
+  }).join("") + "</tr>").join("");
+
+  document.getElementById("suite-note").textContent = NOTES[activeTab];
+}
+
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeTab = btn.dataset.tab;
+    sortKey = null;
+    sortAsc = false;
+    render();
+  };
+});
+document.getElementById("search").addEventListener("input", render);
+render();
+</script>
+</body>
+</html>
